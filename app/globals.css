@@ -100,6 +100,7 @@ button { font: inherit; }
   background: none;
   color: inherit;
   text-align: left;
+  text-decoration: none;
   cursor: zoom-in;
 }
 
@@ -152,6 +153,7 @@ button { font: inherit; }
 
 .empty { padding: 1.5rem 0 2.5rem; }
 .empty p { margin: .4rem 0; }
+.empty a { color: var(--accent); text-underline-offset: .2em; }
 .empty .empty-title { color: var(--ink); font-family: var(--serif); font-size: 1.65rem; }
 .footer { margin: clamp(3rem, 7vw, 6rem) 0 0; padding: 1rem 0 3rem; }
 

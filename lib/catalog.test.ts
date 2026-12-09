@@ -3,7 +3,20 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
-import { readCatalogForWrite, writeCatalog, type Catalog } from "./catalog";
+import { fixturePaintings } from "../data/paintings";
+import { readCatalog, readCatalogForWrite, writeCatalog, type Catalog } from "./catalog";
+
+test("without Blob credentials the gallery serves the open sample catalog", async () => {
+  const previous = process.env.BLOB_READ_WRITE_TOKEN;
+  delete process.env.BLOB_READ_WRITE_TOKEN;
+  try {
+    const paintings = await readCatalog();
+    assert.ok(paintings.length > 0);
+    assert.deepEqual(paintings, fixturePaintings);
+  } finally {
+    if (previous !== undefined) process.env.BLOB_READ_WRITE_TOKEN = previous;
+  }
+});
 
 test("a pending batch can publish using the storage version, not the HTTP ETag", async (t) => {
   const day = "2026-12-09";

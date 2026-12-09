@@ -1,9 +1,15 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { readCatalog } from "../lib/catalog";
+import type { Painting } from "../lib/paintings";
 
-type Painting = Awaited<ReturnType<typeof readCatalog>>[number];
+// A painting opened from the grid is a pushed history entry, so closing the
+// viewer can step back to the gallery. A painting opened from a pasted URL has
+// no gallery entry behind it, so closing replaces the current entry instead of
+// leaving the site. The module holds the flag across the route remount.
+let openedFromGrid = false;
 
 function sourceLink(url: string): string | undefined {
   try {
@@ -27,11 +33,14 @@ function ArtworkImage({ src, priority = false }: { src: string; priority?: boole
   );
 }
 
-export function Gallery({ paintings }: { paintings: Painting[] }) {
-  const [selected, setSelected] = useState<Painting | null>(null);
+export function Gallery({ paintings, selectedId }: { paintings: Painting[]; selectedId?: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [selected, setSelected] = useState<Painting | null>(
+    () => paintings.find((painting) => painting.id === selectedId) ?? null,
+  );
   const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  const opener = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const viewer = dialog.current;
@@ -46,9 +55,12 @@ export function Gallery({ paintings }: { paintings: Painting[] }) {
 
   function handleClose() {
     setSelected(null);
-    const previousOpener = opener.current;
-    opener.current = null;
-    previousOpener?.focus();
+    if (openedFromGrid) {
+      openedFromGrid = false;
+      router.back();
+      return;
+    }
+    if (pathname.startsWith("/paintings/")) router.replace("/");
   }
 
   const source = selected ? sourceLink(selected.sourceUrl) : undefined;
@@ -58,14 +70,11 @@ export function Gallery({ paintings }: { paintings: Painting[] }) {
       <ul className="grid">
         {paintings.map((painting, index) => (
           <li key={painting.id}>
-            <button
+            <Link
               className="painting"
-              type="button"
+              href={`/paintings/${painting.id}`}
               aria-haspopup="dialog"
-              onClick={(event) => {
-                opener.current = event.currentTarget;
-                setSelected(painting);
-              }}
+              onClick={() => { openedFromGrid = true; }}
             >
               <span className="painting-frame">
                 <ArtworkImage src={painting.thumbnailUrl || painting.imageUrl} priority={index < 3} />
@@ -77,7 +86,7 @@ export function Gallery({ paintings }: { paintings: Painting[] }) {
                   {[painting.artist, painting.date].filter(Boolean).join(" · ") || painting.sourceName}
                 </span>
               </span>
-            </button>
+            </Link>
           </li>
         ))}
       </ul>
