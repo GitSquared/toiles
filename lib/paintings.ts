@@ -2,9 +2,9 @@ import { z } from "zod";
 import { sourceForId } from "./sources/source";
 
 // The gallery grows towards this ceiling, never past it.
-export const MAX_PAINTINGS = 60;
-// How many works one collection run may add in a day.
-export const MAX_DAILY_BATCH = 8;
+export const MAX_PAINTINGS = 120;
+// How many works one collection run may add, shared across every source.
+export const MAX_BATCH = 15;
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 // A work is identified by its source and the source's own id, so it keeps the
 // same identity across collection runs. See lib/sources/source.ts.

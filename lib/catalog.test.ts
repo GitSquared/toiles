@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { fixturePaintings } from "../data/paintings";
 import { readCatalog, readCatalogForWrite, withPaletteLabels, writeCatalog, catalogSchema, type Catalog } from "./catalog";
-import { MAX_DAILY_BATCH, MAX_PAINTINGS } from "./paintings";
+import { MAX_BATCH, MAX_PAINTINGS } from "./paintings";
 
 test("without Blob credentials the gallery serves the open sample catalog", async () => {
   const previous = process.env.BLOB_READ_WRITE_TOKEN;
@@ -120,15 +120,16 @@ const candidate = {
   upstreamImage: "https://openaccess-cdn.clevelandart.org/2014.12/2014.12_web.jpg",
 };
 
-test("a catalog written before palette labels and usage still parses", () => {
+test("a catalog written before palette labels, weeks and usage still parses", () => {
   const parsed = catalogSchema.parse({
     version: 1, paintings: oldPaintings, lastCollectedDay: "2026-01-01", pending: null,
   });
   assert.equal(parsed.paintings[0].palette, undefined);
   assert.equal(parsed.lastRun, undefined);
+  assert.equal(parsed.lastCollectedWeek, undefined);
 });
 
-test("the catalog schema enforces the wall ceiling and the daily batch cap", () => {
+test("the catalog schema enforces the wall ceiling and the shared batch cap", () => {
   const many = {
     version: 1, lastCollectedDay: null, pending: null,
     paintings: Array.from({ length: MAX_PAINTINGS + 1 }, (_, index) => ({
@@ -140,7 +141,7 @@ test("the catalog schema enforces the wall ceiling and the daily batch cap", () 
     version: 1, paintings: [], lastCollectedDay: null,
     pending: {
       day: "2026-12-09",
-      candidates: Array.from({ length: MAX_DAILY_BATCH + 1 }, (_, index) => ({
+      candidates: Array.from({ length: MAX_BATCH + 1 }, (_, index) => ({
         ...candidate, id: `cma-${index + 1}`,
       })),
     },
@@ -148,7 +149,7 @@ test("the catalog schema enforces the wall ceiling and the daily batch cap", () 
   assert.equal(catalogSchema.safeParse(pending).success, false);
   assert.equal(catalogSchema.safeParse({
     ...pending,
-    pending: { day: "2026-12-09", candidates: pending.pending.candidates.slice(0, MAX_DAILY_BATCH) },
+    pending: { day: "2026-12-09", candidates: pending.pending.candidates.slice(0, MAX_BATCH) },
   }).success, true);
 });
 

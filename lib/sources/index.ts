@@ -13,17 +13,25 @@ export function adapterForId(id: string): SourceAdapter | null {
 }
 
 // Every configured source contributes one bounded page. A source that is down
-// is skipped so the day's batch still publishes from the others.
+// is skipped so the day's batch still publishes from the others; if every
+// source is down the run fails, so the week is not marked as collected.
 export async function collectCandidates(day: string): Promise<Candidate[]> {
   const settled = await Promise.allSettled(ADAPTERS.map((adapter) => adapter.collect(day)));
   const byId = new Map<string, Candidate>();
+  let available = 0;
+  let firstFailure: unknown;
   settled.forEach((result, index) => {
     if (result.status === "rejected") {
-      console.warn("Toiles source unavailable for the day's batch", ADAPTERS[index].id);
+      firstFailure ??= result.reason;
+      console.warn("Toiles source unavailable for the week's batch", ADAPTERS[index].id);
       return;
     }
+    available++;
     for (const candidate of result.value) if (!byId.has(candidate.id)) byId.set(candidate.id, candidate);
   });
+  if (!available) {
+    throw firstFailure instanceof Error ? firstFailure : new Error("No artwork source was available");
+  }
   return [...byId.values()];
 }
 

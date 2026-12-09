@@ -2,7 +2,7 @@ import { BlobNotFoundError, BlobPreconditionFailedError, get, head, put } from "
 import { z } from "zod";
 import { fixturePaintings } from "../data/paintings";
 import {
-  MAX_DAILY_BATCH, MAX_PAINTINGS, candidateSchema, metadataSchema, type Painting,
+  MAX_BATCH, MAX_PAINTINGS, candidateSchema, metadataSchema, type Painting,
 } from "./paintings";
 
 const CATALOG = "catalog/v1.json";
@@ -13,31 +13,38 @@ const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const usageSchema = z.object({
   model: z.string().max(120).nullable(),
   calls: z.number().int().min(0),
-  images: z.number().int().min(0).max(MAX_DAILY_BATCH),
+  images: z.number().int().min(0).max(MAX_BATCH),
   inputTokens: z.number().int().min(0),
   outputTokens: z.number().int().min(0),
 });
 const runSchema = usageSchema.extend({
   day: dateSchema,
-  added: z.number().int().min(0).max(MAX_DAILY_BATCH),
+  added: z.number().int().min(0).max(MAX_BATCH),
 });
 export type RunSummary = z.infer<typeof runSchema>;
 
 export const catalogSchema = z.object({
   version: z.literal(1),
   paintings: z.array(metadataSchema).max(MAX_PAINTINGS),
-  lastCollectedDay: dateSchema.nullable(),
+  // The day is informational; `lastCollectedWeek` is the idempotency key for
+  // scheduled runs. Both are optional so pre-weekly catalogs still parse.
+  lastCollectedDay: dateSchema.nullable().optional(),
+  lastCollectedWeek: dateSchema.nullable().optional(),
   pending: z.object({
     day: dateSchema,
-    candidates: z.array(candidateSchema).max(MAX_DAILY_BATCH),
+    candidates: z.array(candidateSchema).max(MAX_BATCH),
     usage: usageSchema.optional(),
+    // Present for a scheduled run; a one-off batch leaves the week mark alone.
+    week: dateSchema.optional(),
   }).nullable(),
   // Absent in catalogs written before the label backfill; still optional here.
   lastRun: runSchema.nullable().optional(),
 });
 export type Catalog = z.infer<typeof catalogSchema>;
 
-const emptyCatalog: Catalog = { version: 1, paintings: [], lastCollectedDay: null, pending: null };
+const emptyCatalog: Catalog = {
+  version: 1, paintings: [], lastCollectedDay: null, lastCollectedWeek: null, pending: null,
+};
 export function blobEnabled() {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 }
@@ -59,7 +66,7 @@ export function withPaletteLabels<T extends { id: string; palette?: "light" | "d
 async function readCatalogBody(urlOrPathname: string): Promise<Catalog | null> {
   const blob = await get(urlOrPathname, { access: "private", useCache: false });
   if (!blob) return null;
-  if (blob.statusCode !== 200 || blob.blob.size > 200_000) {
+  if (blob.statusCode !== 200 || blob.blob.size > 512_000) {
     await blob.stream?.cancel();
     throw new Error("Unusable Toiles catalog");
   }

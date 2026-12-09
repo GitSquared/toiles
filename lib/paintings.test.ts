@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fixturePaintings } from "../data/paintings";
-import { MAX_DAILY_BATCH, MAX_PAINTINGS, candidateSchema, metadataSchema } from "./paintings";
+import { MAX_BATCH, MAX_PAINTINGS, candidateSchema, metadataSchema } from "./paintings";
 import { SOURCES } from "./sources/source";
 
 test("fixture metadata and public image links satisfy the same source guards", () => {
@@ -74,6 +74,6 @@ test("a candidate's image must come from its own source, and palette is an image
 });
 
 test("the catalog schema keeps the existing ceilings", () => {
-  assert.equal(MAX_PAINTINGS, 60);
-  assert.equal(MAX_DAILY_BATCH, 8);
+  assert.equal(MAX_PAINTINGS, 120);
+  assert.equal(MAX_BATCH, 15);
 });

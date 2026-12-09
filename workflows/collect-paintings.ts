@@ -2,44 +2,54 @@ import { get, put } from "@vercel/blob";
 import { blobEnabled, imagePath, readCatalogForWrite, writeCatalog } from "../lib/catalog";
 import { curate, type CurationUsage } from "../lib/curate";
 import { prepareThumbnail } from "../lib/palette";
-import { MAX_DAILY_BATCH, MAX_PAINTINGS, type Candidate, type Metadata } from "../lib/paintings";
+import { MAX_BATCH, MAX_PAINTINGS, type Candidate, type Metadata } from "../lib/paintings";
+import { batchDecision } from "../lib/schedule";
 import { collectCandidates, downloadPainting, fetchCandidate } from "../lib/sources";
 
-// A daily run adds a bounded batch; a one-off run may seed specific works. Both
-// go through the same rights-checked adapters, the same caps, and the same
-// atomic publication, so a seed batch can never bypass a rule.
-export async function collectPaintings(day: string, seed?: string[]) {
+export interface CollectOptions {
+  /** A bounded list of source-qualified ids for an explicit one-off batch. */
+  seed?: string[];
+  /** Run again in a week that already published, for an explicit retry. */
+  retry?: boolean;
+}
+
+// A scheduled run collects once for a UTC week; a one-off run may seed specific
+// works. Both go through the same rights-checked adapters, the same shared cap,
+// and the same atomic publication, so a seed batch can never bypass a rule.
+export async function collectPaintings(day: string, options: CollectOptions = {}) {
   "use workflow";
-  const plan = await prepareBatch(day, seed);
+  const plan = await prepareBatch(day, options);
   if (!plan) return { day, added: 0 };
   const assets = await Promise.all(plan.candidates.map((candidate) => storePainting(candidate)));
   const usage = plan.usage ?? { model: null, calls: 0, images: 0, inputTokens: 0, outputTokens: 0 };
   return await publishBatch(plan.day, assets.flatMap((asset) => asset ? [asset] : []), usage);
 }
 
-async function prepareBatch(day: string, seed?: string[]) {
+async function prepareBatch(day: string, options: CollectOptions) {
   "use step";
   if (!blobEnabled()) throw new Error("Toiles Blob storage is not configured");
   const existing = await readCatalogForWrite();
-  if (existing.catalog.pending) return existing.catalog.pending;
-  // A scheduled run is once a day; a bounded seed run is allowed on top of it.
-  const oneOff = Boolean(seed?.length);
-  if (!oneOff && existing.catalog.lastCollectedDay && existing.catalog.lastCollectedDay >= day) return null;
-  const ids = new Set(existing.catalog.paintings.map((item) => item.id));
-  const remaining = Math.min(MAX_DAILY_BATCH, MAX_PAINTINGS - ids.size);
-  if (!remaining) return null;
+  const oneOff = Boolean(options.seed?.length);
+  const decision = batchDecision(existing.catalog, day, { retry: options.retry, oneOff });
+  if (decision.action === "reuse") return decision.pending;
+  if (decision.action === "skip") return null;
 
+  const ids = new Set(existing.catalog.paintings.map((item) => item.id));
   const pool = oneOff
-    ? (await Promise.all(seed!.slice(0, MAX_DAILY_BATCH).map((id) => fetchCandidate(id))))
+    ? (await Promise.all(options.seed!.slice(0, MAX_BATCH).map((id) => fetchCandidate(id))))
       .flatMap((candidate) => candidate ? [candidate] : [])
     : await collectCandidates(day);
   const source = pool.filter((candidate) => !ids.has(candidate.id));
-  const { selected, usage } = await curate(source, remaining);
-  if (!selected.length) return null;
-  const pending = { day, candidates: selected, usage };
+
+  // A short or empty batch is a valid outcome: the curator may find nothing
+  // that genuinely qualifies, and the week is still marked as collected.
+  const { selected, usage } = await curate(source, decision.remaining);
+  const pending = oneOff
+    ? { day, candidates: selected, usage }
+    : { day, candidates: selected, usage, week: decision.week };
   if (await writeCatalog({ ...existing.catalog, pending }, existing.etag)) return pending;
 
-  // A concurrent run reserved this day while a source or the model was
+  // A concurrent run reserved this week while a source or the model was
   // answering. Never upload a different selection if our reservation lost.
   const after = await readCatalogForWrite();
   return after.catalog.pending;
@@ -92,10 +102,13 @@ async function publishBatch(day: string, assets: Metadata[], usage: CurationUsag
     const additions = assets
       .filter((item) => plan.has(item.id) && !existing.has(item.id))
       .slice(0, MAX_PAINTINGS - catalog.paintings.length);
+    // A one-off batch carries no week, so it leaves the week mark as it was.
+    const week = catalog.pending.week ?? catalog.lastCollectedWeek ?? null;
     if (await writeCatalog({
       ...catalog,
       paintings: [...additions, ...catalog.paintings],
       lastCollectedDay: day,
+      lastCollectedWeek: week,
       pending: null,
       lastRun: { day, added: additions.length, ...usage },
     }, etag)) return { day, added: additions.length };
