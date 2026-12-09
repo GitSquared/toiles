@@ -45,6 +45,16 @@ test("fixture metadata and public image links satisfy the same source guards", (
   assert.equal(museumImageUrl("https://openaccess-cdn.clevelandart.org/a/x_web.jpg?next=https://elsewhere.test"), false);
 });
 
+test("the sample keeps an atmosphere subject and drops the figure-in-a-landscape scene", () => {
+  assert.equal(fixturePaintings.some((painting) => painting.id === "cma-147016"), false);
+  const twilight = fixturePaintings.find((painting) => painting.id === "cma-141639");
+  assert.equal(twilight?.title, "Twilight in the Wilderness");
+  assert.equal(twilight?.artist, "Frederic Edwin Church");
+  assert.equal(twilight?.creditLine, "Mr. and Mrs. William H. Marlatt Fund");
+  assert.equal(twilight?.sourceUrl, "https://clevelandart.org/art/1965.233");
+  assert.equal(twilight?.imageUrl, "https://openaccess-cdn.clevelandart.org/1965.233/1965.233_web.jpg");
+});
+
 test("discovery is bounded, deduplicated and rejects unsafe records", async (t) => {
   t.mock.method(globalThis, "fetch", async (input: URL, init: RequestInit) => {
     assert.equal(input.origin, "https://openaccess-api.clevelandart.org");
