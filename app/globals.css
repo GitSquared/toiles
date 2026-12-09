@@ -83,6 +83,56 @@ button { font: inherit; }
 .section-rule { padding: .95rem 0 1.65rem; }
 .collection-count { white-space: nowrap; }
 
+/* Museum filter: a row of round marks and names whose state lives in the URL.
+   Selection is carried by aria-current, so a shared link and the visual state
+   can never disagree. */
+.filters { margin-bottom: 1.55rem; }
+.filters ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .32rem .78rem .32rem .34rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: .8rem;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+.filter:hover { border-color: var(--muted); }
+.filter[aria-current="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+.museum-mark {
+  display: grid;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #e6e1d5;
+  color: var(--muted);
+  font-size: .62rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  place-items: center;
+}
+.museum-mark img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.filter[aria-current="true"] .museum-mark { background: rgba(245, 242, 234, .18); color: var(--paper); }
+.filter-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.filter[aria-current="true"] .filter-count { color: inherit; opacity: .72; }
+
 .grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -269,4 +319,5 @@ button { font: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
   .painting-frame img { transition: none; }
+  .filter { transition: none; }
 }
