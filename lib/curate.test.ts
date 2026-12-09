@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  DEFAULT_CURATOR_MODEL, compareCurators, curate, modelCandidates, qualifiesAsLandscape,
-  type ThumbnailLoader,
+  DEFAULT_CURATOR_MODEL, compareCurators, curate, eligibleForModel, hasLandscapeShape,
+  modelCandidates, qualifiesDeterministically, type ThumbnailLoader,
 } from "./curate";
 import { MAX_BATCH, type Candidate } from "./paintings";
 import type { Thumbnail } from "./palette";
+import { classifySubject } from "./subject";
 
 const ids = (count: number) => Array.from({ length: count }, (_, index) => `cma-${100 + index}`);
 
@@ -21,6 +22,7 @@ function candidate(id: string, overrides: Partial<Candidate> = {}): Candidate {
     license: "CC0",
     width: 1200,
     height: 800,
+    subject: "landscape",
     upstreamImage: "https://openaccess-cdn.clevelandart.org/2000.1/2000.1_web.jpg",
     ...overrides,
   };
@@ -42,12 +44,55 @@ function loader(
   };
 }
 
-test("the landscape gate rejects portraits, squares and unknowns", () => {
-  assert.equal(qualifiesAsLandscape({ width: 1200, height: 800 }), true);
-  assert.equal(qualifiesAsLandscape({ width: 900, height: 850 }), false);
-  assert.equal(qualifiesAsLandscape({ width: 700, height: 1000 }), false);
-  assert.equal(qualifiesAsLandscape({ width: 800, height: 800 }), false);
-  assert.equal(qualifiesAsLandscape({ width: null, height: null }), false);
+test("landscape shape is a wallpaper shape, not a subject", () => {
+  assert.equal(hasLandscapeShape({ width: 1200, height: 800 }), true);
+  assert.equal(hasLandscapeShape({ width: 900, height: 850 }), false);
+  assert.equal(hasLandscapeShape({ width: 700, height: 1000 }), false);
+  assert.equal(hasLandscapeShape({ width: 800, height: 800 }), false);
+  assert.equal(hasLandscapeShape({ width: null, height: null }), false);
+});
+
+test("the no-model path needs a source-confirmed landscape and may return nothing", async () => {
+  const mixed = [
+    candidate(ids(1)[0]),
+    candidate("cma-101", { width: 700, height: 1000 }),
+    candidate("cma-102", { subject: "people" }),
+    candidate("cma-103", { subject: "unknown" }),
+    candidate("cma-104", { width: 1600, height: 900 }),
+  ];
+  const { selected } = await curate(mixed, MAX_BATCH, { loadThumbnail: loader() });
+  assert.deepEqual(selected.map((item) => item.id), ["cma-100", "cma-104"]);
+
+  const none = [candidate("cma-201", { subject: "unknown" }), candidate("cma-202", { width: 800, height: 800 })];
+  const empty = await curate(none, MAX_BATCH, { loadThumbnail: loader() });
+  assert.deepEqual(empty.selected, []);
+});
+
+test("a wide people-first fixture is rejected by both curation paths", async () => {
+  const peopleFirst = candidate("cma-147016", {
+    title: "Virgin and Child in a Landscape",
+    subject: classifySubject("Virgin and Child in a Landscape"),
+    width: 1166,
+    height: 893,
+  });
+  assert.equal(peopleFirst.subject, "people");
+  assert.equal(hasLandscapeShape(peopleFirst), true);
+  assert.equal(qualifiesDeterministically(peopleFirst), false);
+  assert.equal(eligibleForModel(peopleFirst), false);
+
+  const none = await curate([peopleFirst], MAX_BATCH, { loadThumbnail: loader() });
+  assert.deepEqual(none.selected, []);
+
+  let seen: string[] = [];
+  const rank = async ({ shortlist, model }: { shortlist: Candidate[]; model: string }) => {
+    seen = shortlist.map((item) => item.id);
+    return { ids: [], usage: { model, calls: 1, images: 0, inputTokens: 0, outputTokens: 0 } };
+  };
+  await curate([peopleFirst, candidate("cma-200", { subject: "unknown" })], MAX_BATCH, {
+    loadThumbnail: loader(), rank,
+  });
+  assert.ok(seen.includes("cma-200"));
+  assert.ok(!seen.includes("cma-147016"));
 });
 
 test("without model access curation is a bounded, deterministic selection", async () => {
@@ -69,23 +114,14 @@ test("a batch aims for both palettes rather than a single tone", async () => {
   assert.deepEqual(new Set(selected.map((item) => item.palette)), new Set(["light", "dark"]));
 });
 
-test("the no-model path applies the landscape gate and may return nothing", async () => {
-  const mixed = [
-    candidate(ids(1)[0]),
-    candidate("cma-101", { width: 700, height: 1000 }),
-    candidate("cma-102", { width: 900, height: 850 }),
-    candidate("cma-103", { width: 1600, height: 900 }),
-  ];
-  const { selected } = await curate(mixed, MAX_BATCH, { loadThumbnail: loader() });
-  assert.deepEqual(selected.map((item) => item.id), ["cma-100", "cma-103"]);
-
-  const portraits = [candidate("cma-201", { width: 700, height: 1000 }), candidate("cma-202", { width: 800, height: 800 })];
-  const empty = await curate(portraits, MAX_BATCH, { loadThumbnail: loader() });
-  assert.deepEqual(empty.selected, []);
-});
-
 test("a source that reports no size is gated on the decoded thumbnail", async () => {
-  const met = candidate("met-200", { width: null, height: null, sourceName: "The Metropolitan Museum of Art", sourceUrl: "https://www.metmuseum.org/art/collection/search/200", upstreamImage: "https://images.metmuseum.org/CRDImages/ep/web-large/DP-1.jpg" });
+  const met = candidate("met-200", {
+    width: null,
+    height: null,
+    sourceName: "The Metropolitan Museum of Art",
+    sourceUrl: "https://www.metmuseum.org/art/collection/search/200",
+    upstreamImage: "https://images.metmuseum.org/CRDImages/ep/web-large/DP-1.jpg",
+  });
   const landscape = await curate([met], MAX_BATCH, {
     loadThumbnail: loader({}, { "met-200": [1500, 700] }),
   });
@@ -115,17 +151,19 @@ test("a model answer below the quota stays below it, including zero", async () =
   assert.equal(none.usage.calls, 1);
 });
 
-test("a model rank only reorders works that passed the adapter and the gate", async () => {
+test("a model rank only reorders works that passed the shape and subject gates", async () => {
   const candidates = [
     ...ids(4).map((id) => candidate(id)),
     candidate("cma-200", { width: 700, height: 1000 }),
+    candidate("cma-201", { subject: "people" }),
   ];
   const rank = async ({ shortlist, model }: { shortlist: Candidate[]; model: string }) => ({
-    ids: ["cma-200", shortlist[2].id, "not-a-painting"],
+    ids: ["cma-200", "cma-201", shortlist[2].id, "not-a-painting"],
     usage: { model, calls: 1, images: shortlist.length, inputTokens: 0, outputTokens: 0 },
   });
   const { selected } = await curate(candidates, MAX_BATCH, { loadThumbnail: loader(), rank });
   assert.equal(selected.some((item) => item.id === "cma-200"), false);
+  assert.equal(selected.some((item) => item.id === "cma-201"), false);
   assert.equal(selected[0].id, "cma-102");
 });
 

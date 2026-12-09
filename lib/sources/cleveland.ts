@@ -1,4 +1,5 @@
 import { MAX_IMAGE_BYTES, metadataSchema, type Candidate } from "../paintings";
+import { classifySubject } from "../subject";
 import {
   SOURCES, SOURCE_PAGE_SIZE, boundedText, dimension, fetchSourceJson, paintingId,
   type SourceAdapter,
@@ -37,6 +38,9 @@ export function asClevelandCandidate(value: unknown): Candidate | null {
     license: "CC0",
     width: dimension(image.width),
     height: dimension(image.height),
+    // Cleveland exposes no structured subject field, so the conservative
+    // textual allowlist reads the museum's own title.
+    subject: classifySubject(boundedText(item.title, 300)),
   });
   return result.success ? { ...result.data, upstreamImage: image.url } : null;
 }

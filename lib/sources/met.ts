@@ -1,4 +1,5 @@
 import { metadataSchema, type Candidate } from "../paintings";
+import { classifySubject } from "../subject";
 import {
   SOURCES, SOURCE_PAGE_SIZE, boundedText, fetchSourceJson, paintingId, type SourceAdapter,
 } from "./source";
@@ -24,6 +25,11 @@ export function asMetCandidate(value: unknown): Candidate | null {
   if (item.classification !== "Paintings") return null;
   if (!isRemoteId(item.objectID)) return null;
   if (typeof item.primaryImageSmall !== "string" || !SOURCES.met.imageUrl(item.primaryImageSmall)) return null;
+  // The Met exposes structured tags; they are the subject evidence. A tag
+  // naming a person wins over one naming a landscape.
+  const tags = Array.isArray(item.tags)
+    ? item.tags.map((tag) => boundedText((tag as { term?: unknown } | null)?.term, 120)).filter(Boolean)
+    : [];
   const result = metadataSchema.safeParse({
     id: paintingId("met", item.objectID),
     title: boundedText(item.title, 300),
@@ -37,6 +43,7 @@ export function asMetCandidate(value: unknown): Candidate | null {
     // width and height from the decoded asset.
     width: null,
     height: null,
+    subject: classifySubject(boundedText(item.title, 300), ...tags),
   });
   return result.success ? { ...result.data, upstreamImage: item.primaryImageSmall } : null;
 }

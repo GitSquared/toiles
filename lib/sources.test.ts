@@ -34,6 +34,7 @@ const metItem = {
   creditLine: "Purchase, The Annenberg Foundation Gift, 1993",
   objectURL: "https://www.metmuseum.org/art/collection/search/436535",
   primaryImageSmall: "https://images.metmuseum.org/CRDImages/ep/web-large/DP-42549-001.jpg",
+  tags: [{ term: "Landscapes" }, { term: "Trees" }],
 };
 
 test("Cleveland must explicitly offer a painting and its image as CC0", () => {
@@ -44,6 +45,7 @@ test("Cleveland must explicitly offer a painting and its image as CC0", () => {
   assert.equal(match?.sourceName, "The Cleveland Museum of Art");
   assert.equal(match?.sourceUrl, "https://clevelandart.org/art/2014.12");
   assert.equal(match?.license, "CC0");
+  assert.equal(match?.subject, "landscape");
   assert.equal(match?.width, 900);
   assert.equal(asClevelandCandidate({ ...clevelandItem, share_license_status: null }), null);
   assert.equal(asClevelandCandidate({ ...clevelandItem, share_license_status: "CC BY" }), null);
@@ -62,6 +64,11 @@ test("The Met must mark a painting public domain and publish it from its image h
   assert.equal(match?.sourceName, "The Metropolitan Museum of Art");
   assert.equal(match?.sourceUrl, "https://www.metmuseum.org/art/collection/search/436535");
   assert.equal(match?.upstreamImage, metItem.primaryImageSmall);
+  assert.equal(match?.subject, "landscape");
+  // A people-first tag is still a valid candidate; curation, not the adapter,
+  // decides that it does not belong in a landscape batch.
+  assert.equal(asMetCandidate({ ...metItem, tags: [{ term: "Men" }, { term: "Portraits" }] })?.subject, "people");
+  assert.equal(asMetCandidate({ ...metItem, tags: [] })?.subject, "landscape");
   assert.equal(asMetCandidate({ ...metItem, isPublicDomain: false }), null);
   assert.equal(asMetCandidate({ ...metItem, isPublicDomain: undefined }), null);
   assert.equal(asMetCandidate({ ...metItem, classification: "Drawings" }), null);

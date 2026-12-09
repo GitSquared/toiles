@@ -36,6 +36,9 @@ export const catalogSchema = z.object({
     usage: usageSchema.optional(),
     // Present for a scheduled run; a one-off batch leaves the week mark alone.
     week: dateSchema.optional(),
+    // The run that reserved this batch, so a retry can check whether it is
+    // still in flight before replacing it.
+    runId: z.string().max(200).optional(),
   }).nullable(),
   // Absent in catalogs written before the label backfill; still optional here.
   lastRun: runSchema.nullable().optional(),

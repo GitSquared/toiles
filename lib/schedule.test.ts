@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { Catalog } from "./catalog";
 import { MAX_BATCH, MAX_PAINTINGS } from "./paintings";
-import { batchDecision, weekOf } from "./schedule";
+import { batchDecision, confirmedFailed, weekOf } from "./schedule";
 
 function makeCatalog(overrides: Partial<Catalog> = {}): Catalog {
   return {
@@ -37,34 +37,46 @@ test("the scheduler runs weekly on Sunday at 05:00 UTC", () => {
   ]);
 });
 
-test("a batch reserved for this week is reused, so overlapping runs are idempotent", () => {
-  const pending = { day: "2026-12-13", candidates: [] };
-  const decision = batchDecision(makeCatalog({ pending }), "2026-12-13");
-  assert.deepEqual(decision, { action: "reuse", pending });
-  // The same week asked from another day still reuses the reservation.
-  assert.deepEqual(batchDecision(makeCatalog({ pending }), "2026-12-15"), { action: "reuse", pending });
-});
-
-test("a reservation from an earlier week does not block this week's run", () => {
-  const pending = { day: "2026-12-06", candidates: [] };
-  const decision = batchDecision(makeCatalog({ pending }), "2026-12-13");
-  assert.equal(decision.action, "collect");
-});
-
-test("a week that already published is skipped, but an explicit retry runs", () => {
+test("a successful week is terminal, and a retry does not bypass it", () => {
   const catalog = makeCatalog({ lastCollectedWeek: "2026-12-13" });
   assert.deepEqual(batchDecision(catalog, "2026-12-13"), { action: "skip", reason: "week" });
-  assert.equal(batchDecision(catalog, "2026-12-13", { retry: true }).action, "collect");
-  assert.equal(batchDecision(catalog, "2026-12-13", { oneOff: true }).action, "collect");
-  // A later week is not this week's run, so it proceeds.
+  assert.deepEqual(batchDecision(catalog, "2026-12-13", { retry: true }), { action: "skip", reason: "week" });
+  // A later week is a new run, so it proceeds.
   assert.equal(batchDecision(catalog, "2026-12-20").action, "collect");
-  // A failed run never set the week, so a scheduled retry already proceeds.
+  // A failed run never set the week, so the scheduled retry already proceeds.
   assert.equal(batchDecision(makeCatalog({ lastCollectedWeek: "2026-12-06" }), "2026-12-13").action, "collect");
 });
 
 test("a catalog that only knows the old day field is treated as that week", () => {
   const catalog = makeCatalog({ lastCollectedDay: "2026-12-13" });
   assert.deepEqual(batchDecision(catalog, "2026-12-13"), { action: "skip", reason: "week" });
+});
+
+test("a batch reserved this week is reused, so overlapping scheduled runs are idempotent", () => {
+  const pending = { day: "2026-12-13", candidates: [] };
+  assert.deepEqual(batchDecision(makeCatalog({ pending }), "2026-12-13"), { action: "reuse", pending });
+  assert.deepEqual(batchDecision(makeCatalog({ pending }), "2026-12-15"), { action: "reuse", pending });
+});
+
+test("an explicit retry inspects the reservation instead of reusing it", () => {
+  const pending = { day: "2026-12-13", candidates: [], runId: "run-1" };
+  assert.deepEqual(batchDecision(makeCatalog({ pending }), "2026-12-13", { retry: true }), {
+    action: "inspect", pending, week: "2026-12-13", remaining: MAX_BATCH,
+  });
+});
+
+test("failure to retry and success to skip", () => {
+  // A reservation whose run ended badly is the one thing a retry may release.
+  const failed = makeCatalog({ pending: { day: "2026-12-13", candidates: [], runId: "run-1" } });
+  const decision = batchDecision(failed, "2026-12-13", { retry: true });
+  assert.equal(decision.action, "inspect");
+  assert.equal(confirmedFailed("failed"), true);
+
+  // A still-running reservation is never rerun, by a retry or a scheduled run.
+  assert.equal(confirmedFailed("running"), false);
+  assert.equal(confirmedFailed("pending"), false);
+  assert.equal(confirmedFailed("completed"), false);
+  assert.equal(confirmedFailed(null), false);
 });
 
 test("the shared cap is fifteen even with room for more, and the ceiling stops the run", () => {

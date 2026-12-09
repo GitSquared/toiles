@@ -1,15 +1,17 @@
 import { get, put } from "@vercel/blob";
-import { blobEnabled, imagePath, readCatalogForWrite, writeCatalog } from "../lib/catalog";
+import { getWorkflowMetadata } from "workflow";
+import { getRun } from "workflow/api";
+import { blobEnabled, imagePath, readCatalogForWrite, writeCatalog, type Catalog } from "../lib/catalog";
 import { curate, type CurationUsage } from "../lib/curate";
 import { prepareThumbnail } from "../lib/palette";
 import { MAX_BATCH, MAX_PAINTINGS, type Candidate, type Metadata } from "../lib/paintings";
-import { batchDecision } from "../lib/schedule";
+import { batchDecision, confirmedFailed } from "../lib/schedule";
 import { collectCandidates, downloadPainting, fetchCandidate } from "../lib/sources";
 
 export interface CollectOptions {
   /** A bounded list of source-qualified ids for an explicit one-off batch. */
   seed?: string[];
-  /** Run again in a week that already published, for an explicit retry. */
+  /** Replace this week's reservation only if its run is confirmed failed. */
   retry?: boolean;
 }
 
@@ -25,6 +27,18 @@ export async function collectPaintings(day: string, options: CollectOptions = {}
   return await publishBatch(plan.day, assets.flatMap((asset) => asset ? [asset] : []), usage);
 }
 
+// A reservation is only replaced once its run is known to have failed. A run
+// that is still going, has finished, or cannot be read leaves the reservation
+// alone.
+async function reservationFailed(pending: NonNullable<Catalog["pending"]>) {
+  if (!pending.runId) return false;
+  try {
+    return confirmedFailed(await getRun(pending.runId).status);
+  } catch {
+    return false;
+  }
+}
+
 async function prepareBatch(day: string, options: CollectOptions) {
   "use step";
   if (!blobEnabled()) throw new Error("Toiles Blob storage is not configured");
@@ -33,6 +47,12 @@ async function prepareBatch(day: string, options: CollectOptions) {
   const decision = batchDecision(existing.catalog, day, { retry: options.retry, oneOff });
   if (decision.action === "reuse") return decision.pending;
   if (decision.action === "skip") return null;
+  // A retry or a one-off may only replace a reservation whose run failed;
+  // never a published, still-running or unreadable one.
+  if (decision.action === "inspect" && !await reservationFailed(decision.pending)) {
+    console.warn("Toiles left an unfinished batch in place", decision.pending.day);
+    return null;
+  }
 
   const ids = new Set(existing.catalog.paintings.map((item) => item.id));
   const pool = oneOff
@@ -44,9 +64,10 @@ async function prepareBatch(day: string, options: CollectOptions) {
   // A short or empty batch is a valid outcome: the curator may find nothing
   // that genuinely qualifies, and the week is still marked as collected.
   const { selected, usage } = await curate(source, decision.remaining);
+  const runId = getWorkflowMetadata().workflowRunId;
   const pending = oneOff
-    ? { day, candidates: selected, usage }
-    : { day, candidates: selected, usage, week: decision.week };
+    ? { day, candidates: selected, usage, runId }
+    : { day, candidates: selected, usage, week: decision.week, runId };
   if (await writeCatalog({ ...existing.catalog, pending }, existing.etag)) return pending;
 
   // A concurrent run reserved this week while a source or the model was

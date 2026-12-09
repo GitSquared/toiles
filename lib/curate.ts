@@ -11,15 +11,27 @@ const SHORTLIST_LIMIT = MAX_BATCH;
 export const DEFAULT_CURATOR_MODEL = "google/gemini-3.1-flash-lite";
 export const ALTERNATE_CURATOR_MODEL = "google/gemini-2.5-flash-lite";
 
-// A conservative landscape gate: a work must be wider than it is tall and not
-// nearly square. The collection is for landscape wallpapers, so a doubtful
-// aspect ratio is dropped rather than padded into a batch. The no-model path
-// uses exactly this gate, and the model only ever sees work that passed it.
+// A conservative landscape gate with two parts: shape and subject. A wide,
+// non-square image is a wallpaper shape, not evidence that a work depicts a
+// landscape, so the shape alone never qualifies a work. The deterministic path
+// also needs the museum's own words to say it is a landscape; the model path
+// may judge an unknown subject from the image but never overrides a people-first
+// source. Anything unknown is left for the model or skipped.
 export const LANDSCAPE_MIN_RATIO = 1.1;
-export function qualifiesAsLandscape(value: { width: number | null; height: number | null }): boolean {
+export function hasLandscapeShape(value: { width: number | null; height: number | null }): boolean {
   const { width, height } = value;
   if (width == null || height == null || height <= 0) return false;
   return width > height && width / height >= LANDSCAPE_MIN_RATIO;
+}
+
+/** The model may see a wide work that is not people-first. */
+export function eligibleForModel(candidate: Candidate): boolean {
+  return hasLandscapeShape(candidate) && candidate.subject !== "people";
+}
+
+/** Without a model, only a source-confirmed landscape qualifies. */
+export function qualifiesDeterministically(candidate: Candidate): boolean {
+  return hasLandscapeShape(candidate) && candidate.subject === "landscape";
 }
 
 export interface CurationUsage {
@@ -206,26 +218,26 @@ export async function curate(
   if (count < 1) return { selected: [], usage: emptyUsage(null) };
   const load = options.loadThumbnail ?? loadThumbnailFromSource;
   const { shortlist, thumbnails } = await prepareShortlist(candidates, load);
-  // A work must clear the conservative landscape gate before either path sees
-  // it. If none do, the batch is empty rather than padded.
-  const gated = shortlist.filter(qualifiesAsLandscape);
-  if (!gated.length) return { selected: [], usage: emptyUsage(null) };
+  // Shape is required of everyone; subject splits the two paths. If nothing
+  // clears the deterministic gate the batch is empty rather than padded.
+  const deterministic = shortlist.filter(qualifiesDeterministically);
+  const modelPool = shortlist.filter(eligibleForModel);
 
   const model = options.model ?? process.env.TOILES_CURATOR_MODEL ?? DEFAULT_CURATOR_MODEL;
   let usage = emptyUsage(null);
   let selected: Candidate[] | null = null;
   const rank = options.rank ?? (gatewayAvailable() ? gatewayRanker : null);
-  if (rank) {
+  if (rank && modelPool.length) {
     try {
-      const ranked = await rank({ shortlist: gated, thumbnails, count, model });
+      const ranked = await rank({ shortlist: modelPool, thumbnails, count, model });
       usage = ranked.usage;
-      selected = resolvePicks(gated, ranked.ids, count);
+      selected = resolvePicks(modelPool, ranked.ids, count);
     } catch {
       // The model was unavailable, not decisive: fall back deterministically.
       console.warn("Toiles curator unavailable; using deterministic museum selection");
     }
   }
-  if (selected === null) selected = selectDeterministic(gated, count);
+  if (selected === null) selected = selectDeterministic(deterministic, count);
   return { selected, usage };
 }
 
@@ -239,12 +251,12 @@ export async function compareCurators(
 ): Promise<Array<{ model: string; ids: string[]; usage: CurationUsage }>> {
   const load = options.loadThumbnail ?? loadThumbnailFromSource;
   const { shortlist, thumbnails } = await prepareShortlist(candidates, load);
-  const gated = shortlist.filter(qualifiesAsLandscape);
+  const modelPool = shortlist.filter(eligibleForModel);
   const models = [DEFAULT_CURATOR_MODEL, ALTERNATE_CURATOR_MODEL];
-  if (!gated.length) return models.map((model) => ({ model, ids: [], usage: emptyUsage(model) }));
+  if (!modelPool.length) return models.map((model) => ({ model, ids: [], usage: emptyUsage(model) }));
   const results = [];
   for (const model of models) {
-    const ranked = await (options.rank ?? gatewayRanker)({ shortlist: gated, thumbnails, count, model });
+    const ranked = await (options.rank ?? gatewayRanker)({ shortlist: modelPool, thumbnails, count, model });
     results.push({ model, ids: ranked.ids, usage: ranked.usage });
   }
   return results;

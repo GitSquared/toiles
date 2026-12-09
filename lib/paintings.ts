@@ -21,6 +21,10 @@ const metadataFields = {
   license: z.literal("CC0"),
   width: z.number().int().positive().max(20_000).nullable(),
   height: z.number().int().positive().max(20_000).nullable(),
+  // Museum evidence that the work is landscape-led, people-first or unknown.
+  // Optional so catalogs written before it still parse; the deterministic
+  // curator path only accepts an explicit "landscape".
+  subject: z.enum(["landscape", "people", "unknown"]).optional(),
   // The light/dark label is derived from the image, never from the title. It is
   // optional so catalogs written before the label existed still parse.
   palette: z.enum(["light", "dark"]).nullable().optional(),
