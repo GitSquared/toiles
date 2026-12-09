@@ -9,3 +9,16 @@ The first version will explore assigning a light and a dark collection to the ma
 Keep credentials, personal image collections, deployment links, and machine-specific settings outside this repository. Commit only example configuration with placeholder values. Only use sample artwork with documented reuse rights, and keep source and attribution with each work.
 
 No license has been selected yet.
+
+### Gallery prototype
+
+Use Node.js 26 and run:
+
+```sh
+npm ci
+npm run dev
+```
+
+With no credentials the gallery uses a small open-access sample catalog. The production workflow discovers public-domain paintings from an open museum catalog. It keeps the artwork, its source link, rights, and credit together. AI helps choose paintings; museum metadata, not AI, determines eligibility and attribution.
+
+Production uses a private Vercel Blob store linked to this project and a server-only `CRON_SECRET` to authenticate the scheduler. AI Gateway can use the deployed project's identity; only set `AI_GATEWAY_API_KEY` for environments that require a separate key. Vercel, museum, and model credentials are not required for local browsing and must never be embedded in the frontend.

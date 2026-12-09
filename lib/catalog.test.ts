@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { test } from "node:test";
+import { readCatalogForWrite, writeCatalog, type Catalog } from "./catalog";
+
+test("a pending batch can publish using the storage version, not the HTTP ETag", async (t) => {
+  const day = "2026-12-09";
+  let catalog: Catalog = {
+    version: 1, paintings: [], lastCollectedDay: null, pending: { day, candidates: [] },
+  };
+  let revision = 1;
+  let changeDuringRead = false;
+  const mutations: Array<string | undefined> = [];
+  let port = 0;
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
+    const path = "catalog/v1.json";
+    const etag = `storage-${revision}`;
+    const meta = {
+      url: `http://127.0.0.1:${port}/${path}`, pathname: path, etag,
+      size: Buffer.byteLength(JSON.stringify(catalog)), contentType: "application/json",
+    };
+    if (req.method === "GET" && url.searchParams.get("url") === path) {
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(meta));
+    } else if (req.method === "GET" && url.pathname === `/${path}` && url.searchParams.get("cache") === "0") {
+      const current = JSON.stringify(catalog);
+      if (changeDuringRead) {
+        revision++;
+        catalog = { ...catalog, pending: { day: "2026-12-10", candidates: [] } };
+        changeDuringRead = false;
+      }
+      res.writeHead(200, {
+        "content-type": "application/json", "content-length": Buffer.byteLength(current),
+        etag: `W/"delivery-${revision}"`,
+      }).end(current);
+    } else if (req.method === "PUT") {
+      const body: Uint8Array[] = [];
+      for await (const chunk of req) body.push(Buffer.from(chunk));
+      const match = req.headers["x-if-match"];
+      mutations.push(typeof match === "string" ? match : undefined);
+      if (match !== etag) {
+        res.writeHead(412, { "content-type": "application/json" })
+          .end(JSON.stringify({ error: { code: "precondition_failed" } }));
+        return;
+      }
+      catalog = JSON.parse(Buffer.concat(body).toString()) as Catalog;
+      revision++;
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
+        ...meta, etag: `storage-${revision}`, downloadUrl: meta.url,
+      }));
+    } else {
+      res.writeHead(400, { "content-type": "application/json" })
+        .end(JSON.stringify({ error: { code: "bad_request" } }));
+    }
+  });
+  const ready = once(server, "listening");
+  server.listen(0, "127.0.0.1");
+  await ready;
+  port = (server.address() as AddressInfo).port;
+  const oldUrl = process.env.VERCEL_BLOB_API_URL;
+  const oldToken = process.env.BLOB_READ_WRITE_TOKEN;
+  process.env.VERCEL_BLOB_API_URL = `http://127.0.0.1:${port}`;
+  process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_local-test_unused";
+  t.after(() => {
+    server.close();
+    if (oldUrl === undefined) delete process.env.VERCEL_BLOB_API_URL;
+    else process.env.VERCEL_BLOB_API_URL = oldUrl;
+    if (oldToken === undefined) delete process.env.BLOB_READ_WRITE_TOKEN;
+    else process.env.BLOB_READ_WRITE_TOKEN = oldToken;
+  });
+
+  // Preserve the existing reservation through a fresh reader, then demonstrate
+  // the old delivery validator fails and the newer storage validator succeeds.
+  const snapshot = await readCatalogForWrite();
+  assert.equal(snapshot.catalog.pending?.day, day);
+  assert.equal(snapshot.etag, "storage-1");
+  const completed = { ...snapshot.catalog, pending: null, lastCollectedDay: day };
+  assert.equal(await writeCatalog(completed, 'W/"delivery-1"'), false);
+  assert.equal(await writeCatalog(completed, snapshot.etag), true);
+  assert.deepEqual(mutations, ['W/"delivery-1"', "storage-1"]);
+
+  changeDuringRead = true;
+  const reconciled = await readCatalogForWrite();
+  assert.equal(reconciled.catalog.pending?.day, "2026-12-10");
+  assert.equal(reconciled.etag, "storage-3");
+});
