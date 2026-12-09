@@ -5,7 +5,7 @@ import { blobEnabled, imagePath, readCatalogForWrite, writeCatalog, type Catalog
 import { curate, type CurationUsage } from "../lib/curate";
 import { prepareThumbnail } from "../lib/palette";
 import { MAX_BATCH, MAX_PAINTINGS, type Candidate, type Metadata } from "../lib/paintings";
-import { batchDecision, confirmedFailed } from "../lib/schedule";
+import { batchDecision, confirmedFailed, publicationFor } from "../lib/schedule";
 import { collectCandidates, downloadPainting, fetchCandidate } from "../lib/sources";
 
 export interface CollectOptions {
@@ -21,10 +21,10 @@ export interface CollectOptions {
 export async function collectPaintings(day: string, options: CollectOptions = {}) {
   "use workflow";
   const plan = await prepareBatch(day, options);
-  if (!plan) return { day, added: 0 };
+  if (!plan?.runId) return { day, added: 0 };
   const assets = await Promise.all(plan.candidates.map((candidate) => storePainting(candidate)));
   const usage = plan.usage ?? { model: null, calls: 0, images: 0, inputTokens: 0, outputTokens: 0 };
-  return await publishBatch(plan.day, assets.flatMap((asset) => asset ? [asset] : []), usage);
+  return await publishBatch(plan.day, plan.runId, assets.flatMap((asset) => asset ? [asset] : []), usage);
 }
 
 // A reservation is only replaced once its run is known to have failed. A run
@@ -42,19 +42,31 @@ async function reservationFailed(pending: NonNullable<Catalog["pending"]>) {
 async function prepareBatch(day: string, options: CollectOptions) {
   "use step";
   if (!blobEnabled()) throw new Error("Toiles Blob storage is not configured");
-  const existing = await readCatalogForWrite();
+  const runId = getWorkflowMetadata().workflowRunId;
   const oneOff = Boolean(options.seed?.length);
-  const decision = batchDecision(existing.catalog, day, { retry: options.retry, oneOff });
-  if (decision.action === "reuse") return decision.pending;
-  if (decision.action === "skip") return null;
-  // A retry or a one-off may only replace a reservation whose run failed;
-  // never a published, still-running or unreadable one.
-  if (decision.action === "inspect" && !await reservationFailed(decision.pending)) {
-    console.warn("Toiles left an unfinished batch in place", decision.pending.day);
-    return null;
+
+  const { catalog, etag } = await readCatalogForWrite();
+  const decision = batchDecision(catalog, day, runId, { retry: options.retry, oneOff });
+  if (decision.action === "bail" || decision.action === "skip") return null;
+  // A retry may only replace a reservation whose run failed; a still-running or
+  // unreadable one is left for the owner.
+  if (decision.action === "inspect" && !await reservationFailed(decision.pending)) return null;
+  // Our own finished reservation is reused without repeating discovery.
+  if (decision.action === "resume" && decision.pending.filled) return decision.pending;
+
+  const week = decision.action === "resume" ? decision.pending.week : decision.week;
+  const remaining = decision.action === "resume"
+    ? Math.min(MAX_BATCH, MAX_PAINTINGS - catalog.paintings.length)
+    : decision.remaining;
+
+  // Reserve before paying for discovery or the model. The reservation is the
+  // catalog's own pending slot, owned by this run, so it adds no new storage.
+  if (decision.action !== "resume") {
+    const reservation = { day, runId, candidates: [], filled: false, ...(oneOff ? {} : { week }) };
+    if (!await writeCatalog({ ...catalog, pending: reservation }, etag)) return null;
   }
 
-  const ids = new Set(existing.catalog.paintings.map((item) => item.id));
+  const ids = new Set(catalog.paintings.map((item) => item.id));
   const pool = oneOff
     ? (await Promise.all(options.seed!.slice(0, MAX_BATCH).map((id) => fetchCandidate(id))))
       .flatMap((candidate) => candidate ? [candidate] : [])
@@ -62,18 +74,21 @@ async function prepareBatch(day: string, options: CollectOptions) {
   const source = pool.filter((candidate) => !ids.has(candidate.id));
 
   // A short or empty batch is a valid outcome: the curator may find nothing
-  // that genuinely qualifies, and the week is still marked as collected.
-  const { selected, usage } = await curate(source, decision.remaining);
-  const runId = getWorkflowMetadata().workflowRunId;
-  const pending = oneOff
-    ? { day, candidates: selected, usage, runId }
-    : { day, candidates: selected, usage, week: decision.week, runId };
-  if (await writeCatalog({ ...existing.catalog, pending }, existing.etag)) return pending;
+  // that genuinely qualifies.
+  const { selected, usage } = await curate(source, remaining);
 
-  // A concurrent run reserved this week while a source or the model was
-  // answering. Never upload a different selection if our reservation lost.
-  const after = await readCatalogForWrite();
-  return after.catalog.pending;
+  // Fill the reservation only while this run still owns it. If another run
+  // replaced it while the source or the model was answering, hand it back.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const current = await readCatalogForWrite();
+    const pending = current.catalog.pending;
+    if (!pending || pending.runId !== runId || pending.day !== day) return null;
+    const filled = { ...pending, candidates: selected, usage, filled: true };
+    if (await writeCatalog({ ...current.catalog, pending: filled }, current.etag)) return filled;
+  }
+  // Contention, not a lost reservation: fail so the run is marked failed and a
+  // retry may replace it, rather than stranding an unfilled reservation.
+  throw new Error("Toiles could not fill its reservation");
 }
 
 async function storePainting(candidate: Candidate): Promise<Metadata | null> {
@@ -113,26 +128,14 @@ async function storePainting(candidate: Candidate): Promise<Metadata | null> {
   };
 }
 
-async function publishBatch(day: string, assets: Metadata[], usage: CurationUsage) {
+async function publishBatch(day: string, runId: string, assets: Metadata[], usage: CurationUsage) {
   "use step";
   for (let attempt = 0; attempt < 3; attempt++) {
     const { catalog, etag } = await readCatalogForWrite();
-    if (catalog.pending?.day !== day) return { day, added: 0 };
-    const plan = new Set(catalog.pending.candidates.map((item) => item.id));
-    const existing = new Set(catalog.paintings.map((item) => item.id));
-    const additions = assets
-      .filter((item) => plan.has(item.id) && !existing.has(item.id))
-      .slice(0, MAX_PAINTINGS - catalog.paintings.length);
-    // A one-off batch carries no week, so it leaves the week mark as it was.
-    const week = catalog.pending.week ?? catalog.lastCollectedWeek ?? null;
-    if (await writeCatalog({
-      ...catalog,
-      paintings: [...additions, ...catalog.paintings],
-      lastCollectedDay: day,
-      lastCollectedWeek: week,
-      pending: null,
-      lastRun: { day, added: additions.length, ...usage },
-    }, etag)) return { day, added: additions.length };
+    const publication = publicationFor(catalog, { day, runId, assets, usage });
+    // Not our reservation any more: publish nothing rather than a stale batch.
+    if (!publication) return { day, added: 0 };
+    if (await writeCatalog(publication.catalog, etag)) return { day, added: publication.added };
   }
   throw new Error("Toiles catalog was modified during publication");
 }

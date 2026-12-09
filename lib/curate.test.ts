@@ -95,6 +95,39 @@ test("a wide people-first fixture is rejected by both curation paths", async () 
   assert.ok(!seen.includes("cma-147016"));
 });
 
+test("the real Boudin \"Beach Scene\" is not deterministic landscape evidence", async () => {
+  // Cleveland 1917.63: wide, and its title only says "beach", so it stays out
+  // of the deterministic batch. The model may still judge the image itself.
+  const boudin = candidate("cma-98000", {
+    title: "Beach Scene",
+    artist: "Eugène Boudin",
+    date: "c. 1865–1867",
+    creditLine: "Gift of Mrs. D. Z. Norton",
+    sourceUrl: "https://clevelandart.org/art/1917.63",
+    subject: classifySubject("Beach Scene"),
+    width: 1263,
+    height: 759,
+    upstreamImage: "https://openaccess-cdn.clevelandart.org/1917.63/1917.63_web.jpg",
+  });
+  assert.equal(boudin.subject, "unknown");
+  assert.equal(hasLandscapeShape(boudin), true);
+  assert.equal(qualifiesDeterministically(boudin), false);
+  assert.equal(eligibleForModel(boudin), true);
+
+  const none = await curate([boudin], MAX_BATCH, { loadThumbnail: loader() });
+  assert.deepEqual(none.selected, []);
+
+  // The comparison fixture includes it so both curator candidates see the same
+  // ambiguous work; the model pool, not the deterministic one, is what they see.
+  let seen: string[] = [];
+  const rank = async ({ shortlist, model }: { shortlist: Candidate[]; model: string }) => {
+    seen = shortlist.map((item) => item.id);
+    return { ids: [], usage: { model, calls: 1, images: 0, inputTokens: 0, outputTokens: 0 } };
+  };
+  await compareCurators([boudin, ...ids(3).map((id) => candidate(id))], 2, { loadThumbnail: loader(), rank });
+  assert.ok(seen.includes("cma-98000"));
+});
+
 test("without model access curation is a bounded, deterministic selection", async () => {
   const candidates = ids(20).map((id) => candidate(id));
   const { selected, usage } = await curate(candidates, 4, { loadThumbnail: loader() });

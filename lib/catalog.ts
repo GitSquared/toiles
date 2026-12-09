@@ -39,6 +39,8 @@ export const catalogSchema = z.object({
     // The run that reserved this batch, so a retry can check whether it is
     // still in flight before replacing it.
     runId: z.string().max(200).optional(),
+    // False while the reservation is claimed but discovery has not filled it.
+    filled: z.boolean().optional(),
   }).nullable(),
   // Absent in catalogs written before the label backfill; still optional here.
   lastRun: runSchema.nullable().optional(),

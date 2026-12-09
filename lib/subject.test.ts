@@ -23,6 +23,15 @@ test("an unknown subject stays unknown rather than being guessed", () => {
   assert.equal(classifySubject(null, undefined, ""), "unknown");
 });
 
+test("an ambiguous beach title is not affirmative landscape evidence", () => {
+  // The Boudin "Beach Scene" is wide, but a beach scene is often people-first,
+  // so a title that only says "beach" stays unknown for the deterministic path.
+  assert.equal(classifySubject("Beach Scene"), "unknown");
+  assert.equal(classifySubject("The Beach at Deauville"), "unknown");
+  // The Met's structured tags, by contrast, do name the people.
+  assert.equal(classifySubject("On the Beach, Sunset", "Men", "Women", "Beaches"), "people");
+});
+
 test("whole words only, so a name cannot smuggle in a subject", () => {
   assert.equal(classifySubject("Romantic Scene"), "unknown");
   assert.equal(classifySubject("The Woodcutter"), "unknown");

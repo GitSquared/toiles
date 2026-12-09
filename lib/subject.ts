@@ -24,10 +24,12 @@ const PEOPLE = [
   "nativity", "baptism", "martyrdom", "allegory", "bust",
 ];
 
-// Landscape and light as the main subject.
+// Landscape and light as the main subject. Ambiguous words are deliberately
+// absent: "beach" and "scene" describe a genre too loosely (a beach scene is
+// often people-first), so a title that only offers them stays unknown.
 const LANDSCAPE = [
   "landscape", "landscapes", "seascape", "seascapes", "seashore",
-  "coast", "coastal", "shore", "harbor", "harbour", "bay", "beach",
+  "coast", "coastal", "shore", "harbor", "harbour", "bay",
   "mountain", "mountains", "hill", "hills", "valley", "valleys", "vale",
   "dale", "glen", "river", "rivers", "stream", "creek", "lake", "lakes",
   "waterfall", "cascade", "forest", "forests", "wood", "woods", "wooded",
