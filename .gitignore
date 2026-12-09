@@ -1,0 +1,12 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+.vercel/
+node_modules/
+.next/
+.build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.local.toml
