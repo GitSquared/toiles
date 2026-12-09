@@ -1,9 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import {
+  ALL_SOURCES,
+  activeSource,
+  filterHref,
+  filterPaintings,
+  paintingHref,
+  sourceFacets,
+} from "../lib/gallery-filter";
 import type { Painting } from "../lib/paintings";
+import { SourceFilterBar } from "./source-filter";
 
 // A painting opened from the grid is a pushed history entry, so closing the
 // viewer can step back to the gallery. A painting opened from a pasted URL has
@@ -36,6 +45,11 @@ function ArtworkImage({ src, priority = false }: { src: string; priority?: boole
 export function Gallery({ paintings, selectedId }: { paintings: Painting[]; selectedId?: string }) {
   const router = useRouter();
   const pathname = usePathname();
+  // The museum filter lives in the query string, so a filtered gallery is a
+  // link that can be shared, reloaded and reached with the back button.
+  const queried = useSearchParams().get("source");
+  const current = activeSource(queried, sourceFacets(paintings));
+  const visible = filterPaintings(paintings, current);
   const [selected, setSelected] = useState<Painting | null>(
     () => paintings.find((painting) => painting.id === selectedId) ?? null,
   );
@@ -60,36 +74,45 @@ export function Gallery({ paintings, selectedId }: { paintings: Painting[]; sele
       router.back();
       return;
     }
-    if (pathname.startsWith("/paintings/")) router.replace("/");
+    if (pathname.startsWith("/paintings/")) router.replace(filterHref(current));
   }
 
   const source = selected ? sourceLink(selected.sourceUrl) : undefined;
 
   return (
     <>
-      <ul className="grid">
-        {paintings.map((painting, index) => (
-          <li key={painting.id}>
-            <Link
-              className="painting"
-              href={`/paintings/${painting.id}`}
-              aria-haspopup="dialog"
-              onClick={() => { openedFromGrid = true; }}
-            >
-              <span className="painting-frame">
-                <ArtworkImage src={painting.thumbnailUrl || painting.imageUrl} priority={index < 3} />
-                <span className="zoom-indicator" aria-hidden="true">↗</span>
-              </span>
-              <span className="painting-info">
-                <span className="painting-title">{painting.title}</span>
-                <span className="painting-meta">
-                  {[painting.artist, painting.date].filter(Boolean).join(" · ") || painting.sourceName}
+      <SourceFilterBar paintings={paintings} />
+
+      {visible.length > 0 ? (
+        <ul className="grid">
+          {visible.map((painting, index) => (
+            <li key={painting.id}>
+              <Link
+                className="painting"
+                href={paintingHref(painting.id, current)}
+                aria-haspopup="dialog"
+                onClick={() => { openedFromGrid = true; }}
+              >
+                <span className="painting-frame">
+                  <ArtworkImage src={painting.thumbnailUrl || painting.imageUrl} priority={index < 3} />
+                  <span className="zoom-indicator" aria-hidden="true">↗</span>
                 </span>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+                <span className="painting-info">
+                  <span className="painting-title">{painting.title}</span>
+                  <span className="painting-meta">
+                    {[painting.artist, painting.date].filter(Boolean).join(" · ") || painting.sourceName}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="empty">
+          <p className="empty-title">No paintings from this source yet.</p>
+          <p><Link href={filterHref(ALL_SOURCES)}>Show all sources</Link></p>
+        </div>
+      )}
 
       <dialog ref={dialog} className="viewer" onClose={handleClose} aria-labelledby="painting-title">
         {selected && (

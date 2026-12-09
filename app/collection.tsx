@@ -1,5 +1,6 @@
 import type { Painting } from "../lib/paintings";
 import { Gallery } from "./gallery";
+import { CollectionCount } from "./source-filter";
 
 // The masthead, collection grid and viewer are shared by the gallery home and by
 // each painting's own URL, so a direct link renders the same page as a click.
@@ -23,11 +24,7 @@ export function Collection({
       <section className="collection" aria-labelledby="collection-title">
         <div className="section-rule">
           <h2 className="eyebrow" id="collection-title">The collection</h2>
-          {paintings.length > 0 && (
-            <p className="eyebrow collection-count">
-              {paintings.length} {paintings.length === 1 ? "painting" : "paintings"}
-            </p>
-          )}
+          {paintings.length > 0 && <CollectionCount paintings={paintings} />}
         </div>
         {paintings.length > 0 ? (
           <Gallery paintings={paintings} selectedId={selectedId} />
