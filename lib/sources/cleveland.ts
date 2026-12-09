@@ -1,0 +1,80 @@
+import { MAX_IMAGE_BYTES, metadataSchema, type Candidate } from "../paintings";
+import {
+  SOURCES, SOURCE_PAGE_SIZE, boundedText, dimension, fetchSourceJson, paintingId,
+  type SourceAdapter,
+} from "./source";
+
+const TOPICS = ["landscape", "seascape", "forest", "mountain", "river", "garden", "sky"];
+const ORIGIN = "https://openaccess-api.clevelandart.org";
+
+type ClevelandRecord = Record<string, unknown> & {
+  creators?: Array<{ description?: unknown; role?: unknown }>;
+  images?: { web?: { url?: unknown; width?: unknown; height?: unknown; filesize?: unknown } };
+};
+
+// The Cleveland Open Access API tags each record with its licence. Only work
+// the museum itself marks CC0, and only work the museum calls a Painting, can
+// become a candidate. Museum metadata, not our curation, decides eligibility.
+export function asClevelandCandidate(value: unknown): Candidate | null {
+  if (!value || typeof value !== "object") return null;
+  const item = value as ClevelandRecord;
+  if (item.type !== "Painting" || item.share_license_status !== "CC0") return null;
+  if (typeof item.id !== "number" || !Number.isSafeInteger(item.id) || item.id <= 0) return null;
+  const image = item.images?.web;
+  if (typeof image?.url !== "string" || !SOURCES.cma.imageUrl(image.url)) return null;
+  if (image.filesize != null && Number(image.filesize) > MAX_IMAGE_BYTES) return null;
+  const credits = Array.isArray(item.creators)
+    ? item.creators.map((creator) => boundedText(creator?.description, 230)).filter(Boolean).join("; ")
+    : null;
+  const result = metadataSchema.safeParse({
+    id: paintingId("cma", item.id),
+    title: boundedText(item.title, 300),
+    artist: boundedText(credits, 500),
+    date: boundedText(item.creation_date, 120),
+    sourceName: SOURCES.cma.sourceName,
+    sourceUrl: item.url,
+    creditLine: boundedText(item.creditline, 700),
+    license: "CC0",
+    width: dimension(image.width),
+    height: dimension(image.height),
+  });
+  return result.success ? { ...result.data, upstreamImage: image.url } : null;
+}
+
+async function readClevelandJson(url: URL): Promise<Record<string, unknown>> {
+  const parsed = await fetchSourceJson(url);
+  if (!parsed || typeof parsed !== "object") throw new Error("Unexpected Cleveland response");
+  return parsed as Record<string, unknown>;
+}
+
+export const cleveland: SourceAdapter = {
+  id: "cma",
+  rules: SOURCES.cma,
+
+  async collect(day) {
+    const dayIndex = Math.floor(Date.parse(day) / 86_400_000);
+    if (!Number.isFinite(dayIndex) || dayIndex < 0) throw new Error("Invalid collection day");
+    const topic = TOPICS[dayIndex % TOPICS.length];
+    const round = Math.floor(dayIndex / TOPICS.length) % 4;
+    const url = new URL(`${ORIGIN}/api/artworks/`);
+    url.search = new URLSearchParams({
+      type: "Painting", cc0: "1", has_image: "1",
+      q: topic, limit: String(SOURCE_PAGE_SIZE),
+      skip: String(round * SOURCE_PAGE_SIZE),
+    }).toString();
+    const parsed = await readClevelandJson(url);
+    if (!Array.isArray(parsed.data)) throw new Error("Unexpected Cleveland catalog");
+    const byId = new Map<string, Candidate>();
+    for (const item of parsed.data.slice(0, SOURCE_PAGE_SIZE)) {
+      const candidate = asClevelandCandidate(item);
+      if (candidate) byId.set(candidate.id, candidate);
+    }
+    return [...byId.values()];
+  },
+
+  async fetchById(remoteId) {
+    if (!/^[1-9][0-9]{0,9}$/.test(remoteId)) return null;
+    const parsed = await readClevelandJson(new URL(`${ORIGIN}/api/artworks/${remoteId}`));
+    return asClevelandCandidate(parsed.data);
+  },
+};

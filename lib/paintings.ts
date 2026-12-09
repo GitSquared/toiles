@@ -1,42 +1,59 @@
 import { z } from "zod";
+import { sourceForId } from "./sources/source";
 
+// The gallery grows towards this ceiling, never past it.
 export const MAX_PAINTINGS = 60;
+// How many works one collection run may add in a day.
+export const MAX_DAILY_BATCH = 8;
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-export const PAINTING_ID = /^cma-[1-9][0-9]{0,9}$/;
+// A work is identified by its source and the source's own id, so it keeps the
+// same identity across collection runs. See lib/sources/source.ts.
+export const PAINTING_ID = /^(cma|met)-[1-9][0-9]{0,11}$/;
 
-const sourceUrl = z.url().refine((value) => {
-  try {
-    const url = new URL(value);
-    return url.origin === "https://clevelandart.org" && /^\/art\/[\w.-]+$/.test(url.pathname)
-      && !url.search && !url.hash && !url.username && !url.password;
-  } catch {
-    return false;
-  }
-});
-
-export function museumImageUrl(value: string) {
-  try {
-    const url = new URL(value);
-    return url.origin === "https://openaccess-cdn.clevelandart.org"
-      && /^\/[\w.-]+\/[\w.-]+_web\.jpg$/.test(url.pathname)
-      && !url.search && !url.hash && !url.username && !url.password;
-  } catch {
-    return false;
-  }
-}
-
-export const metadataSchema = z.object({
+const metadataFields = {
   id: z.string().regex(PAINTING_ID),
   title: z.string().min(1).max(300),
   artist: z.string().max(500).nullable(),
   date: z.string().max(120).nullable(),
-  sourceName: z.literal("The Cleveland Museum of Art"),
-  sourceUrl,
+  sourceName: z.string().min(1).max(120),
+  sourceUrl: z.url(),
   creditLine: z.string().max(700).nullable(),
   license: z.literal("CC0"),
   width: z.number().int().positive().max(20_000).nullable(),
   height: z.number().int().positive().max(20_000).nullable(),
+  // The light/dark label is derived from the image, never from the title. It is
+  // optional so catalogs written before the label existed still parse.
   palette: z.enum(["light", "dark"]).nullable().optional(),
+};
+
+// Rights and attribution come from the source, keyed off the id prefix. An id
+// that names no adapter, a source name that disagrees with it, or a page that
+// is not the shape that adapter documents is rejected.
+function checkSource(value: { id: string; sourceName: string; sourceUrl: string }, ctx: z.RefinementCtx) {
+  const rules = sourceForId(value.id);
+  if (!rules) {
+    ctx.addIssue({ code: "custom", message: "Unknown artwork source", path: ["id"] });
+    return;
+  }
+  if (rules.sourceName !== value.sourceName) {
+    ctx.addIssue({ code: "custom", message: "Source name does not match the artwork id", path: ["sourceName"] });
+  }
+  if (!rules.sourcePage(value.sourceUrl)) {
+    ctx.addIssue({ code: "custom", message: "Source link is not an approved page", path: ["sourceUrl"] });
+  }
+}
+
+export const metadataSchema = z.object(metadataFields).superRefine(checkSource);
+
+export const candidateSchema = z.object({
+  ...metadataFields,
+  upstreamImage: z.url(),
+}).superRefine((value, ctx) => {
+  checkSource(value, ctx);
+  const rules = sourceForId(value.id);
+  if (rules && !rules.imageUrl(value.upstreamImage)) {
+    ctx.addIssue({ code: "custom", message: "Image is not from the artwork's approved source", path: ["upstreamImage"] });
+  }
 });
 
 export type Metadata = z.infer<typeof metadataSchema>;

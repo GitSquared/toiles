@@ -15,6 +15,7 @@
   "dependencies": {
     "@vercel/blob": "2.9.0",
     "ai": "7.1.1",
+    "jpeg-js": "^0.4.4",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

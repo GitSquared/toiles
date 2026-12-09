@@ -24,3 +24,19 @@ With no credentials the gallery uses a small open-access sample catalog. The pro
 Each painting has its own URL (`/paintings/<id>`), so a view can be linked, reloaded, and closed with the browser, while the image stays behind the deployment's existing access protection.
 
 Production uses a private Vercel Blob store linked to this project and a server-only `CRON_SECRET` to authenticate the scheduler. AI Gateway can use the deployed project's identity; only set `AI_GATEWAY_API_KEY` for environments that require a separate key. Vercel, museum, and model credentials are not required for local browsing and must never be embedded in the frontend.
+
+### Sources and curation
+
+Artwork enters a catalog through a source adapter (`lib/sources/`). Each adapter owns the rights rule for one open-access program and contributes a stable, source-qualified id (`cma-<id>`, `met-<id>`). The Cleveland Museum of Art and The Metropolitan Museum of Art are configured; both release the images this app uses under CC0, and museum metadata, not the curator, decides eligibility and attribution. Te Papa, Birmingham Museums, Europeana and the Smithsonian are on the shortlist of programs to add next; being on that list is not a reuse approval.
+
+A daily run adds at most eight works towards a ceiling of sixty, keeps every image at or below 2 MiB, and publishes the catalog atomically. A light/dark label is derived from each image's tonal balance, never from its title, so it is stable and cannot be moved by a metadata edit.
+
+When the deployment's AI Gateway identity is available, the curator ranks one bounded shortlist from low-resolution thumbnails and aims to include both palettes; without it the same run falls back to a deterministic, source-balanced selection. The default model is `google/gemini-3.1-flash-lite` (`TOILES_CURATOR_MODEL` overrides it), and aggregate token use is recorded with the last run. The curator is an ordering aid and never a rights decision.
+
+### Authenticated operations
+
+The scheduler calls `GET /api/cron/paintings` with `Authorization: Bearer $CRON_SECRET`. The same route, and the same secret, also runs the bounded one-off operations as `POST /api/cron/paintings`:
+
+- `{ "seed": ["cma-141639", "met-436535"] }` collects a one-off batch of at most eight source-qualified works through the normal adapters, caps and publication.
+- `{ "task": "labels" }` backfills light/dark labels for works collected before the label existed. It reads the stored images and rewrites only the catalog; blobs, ids and order are untouched.
+- `{ "task": "compare" }` ranks one fixed shortlist with the default and the previous Flash-Lite models and returns their picks and usage. It publishes nothing and needs model access.

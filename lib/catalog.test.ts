@@ -4,7 +4,8 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { fixturePaintings } from "../data/paintings";
-import { readCatalog, readCatalogForWrite, writeCatalog, type Catalog } from "./catalog";
+import { readCatalog, readCatalogForWrite, withPaletteLabels, writeCatalog, catalogSchema, type Catalog } from "./catalog";
+import { MAX_DAILY_BATCH, MAX_PAINTINGS } from "./paintings";
 
 test("without Blob credentials the gallery serves the open sample catalog", async () => {
   const previous = process.env.BLOB_READ_WRITE_TOKEN;
@@ -98,4 +99,69 @@ test("a pending batch can publish using the storage version, not the HTTP ETag",
   const reconciled = await readCatalogForWrite();
   assert.equal(reconciled.catalog.pending?.day, "2026-12-10");
   assert.equal(reconciled.etag, "storage-3");
+});
+
+const oldPaintings = [{
+  id: "cma-171296",
+  title: "Vale of Kashmir",
+  artist: "Robert S. Duncanson",
+  date: "1867",
+  sourceName: "The Cleveland Museum of Art",
+  sourceUrl: "https://clevelandart.org/art/2014.12",
+  creditLine: "Sundry Purchase Fund",
+  license: "CC0",
+  width: 900,
+  height: 492,
+}];
+
+const candidate = {
+  ...oldPaintings[0],
+  id: "cma-171296",
+  upstreamImage: "https://openaccess-cdn.clevelandart.org/2014.12/2014.12_web.jpg",
+};
+
+test("a catalog written before palette labels and usage still parses", () => {
+  const parsed = catalogSchema.parse({
+    version: 1, paintings: oldPaintings, lastCollectedDay: "2026-01-01", pending: null,
+  });
+  assert.equal(parsed.paintings[0].palette, undefined);
+  assert.equal(parsed.lastRun, undefined);
+});
+
+test("the catalog schema enforces the wall ceiling and the daily batch cap", () => {
+  const many = {
+    version: 1, lastCollectedDay: null, pending: null,
+    paintings: Array.from({ length: MAX_PAINTINGS + 1 }, (_, index) => ({
+      ...oldPaintings[0], id: `cma-${index + 1}`,
+    })),
+  };
+  assert.equal(catalogSchema.safeParse(many).success, false);
+  const pending = {
+    version: 1, paintings: [], lastCollectedDay: null,
+    pending: {
+      day: "2026-12-09",
+      candidates: Array.from({ length: MAX_DAILY_BATCH + 1 }, (_, index) => ({
+        ...candidate, id: `cma-${index + 1}`,
+      })),
+    },
+  };
+  assert.equal(catalogSchema.safeParse(pending).success, false);
+  assert.equal(catalogSchema.safeParse({
+    ...pending,
+    pending: { day: "2026-12-09", candidates: pending.pending.candidates.slice(0, MAX_DAILY_BATCH) },
+  }).success, true);
+});
+
+test("the label backfill is non-destructive: it only adds missing palettes", () => {
+  const existing: Array<(typeof oldPaintings)[number] & { palette?: "light" | "dark" }> = [
+    { ...oldPaintings[0], id: "cma-1" },
+    { ...oldPaintings[0], id: "cma-2", palette: "light" },
+    { ...oldPaintings[0], id: "cma-3" },
+  ];
+  const labeled = withPaletteLabels(existing, new Map([["cma-1", "dark"], ["cma-2", "dark"]]));
+  assert.deepEqual(labeled.map((item) => item.id), ["cma-1", "cma-2", "cma-3"]);
+  assert.equal(labeled[0].palette, "dark");
+  assert.equal(labeled[1].palette, "light");
+  assert.equal(labeled[2].palette, undefined);
+  assert.equal(labeled[0].sourceUrl, existing[0].sourceUrl);
 });

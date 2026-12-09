@@ -1,0 +1,146 @@
+// Source adapters are the only way artwork enters a Toiles catalog. Everything
+// shared between them lives here: the rights rules a source must satisfy, the
+// source-qualified identifier it contributes, and the bounded readers that keep
+// a museum response from growing past the byte caps.
+//
+// The rules are deliberately narrow. A source is trusted only for the page and
+// image origins its own open-access program documents, and the page and image
+// must be exactly the shape the adapter expects. A source-qualified id
+// (`<source>-<remoteId>`) is the stable identity of an artwork, so a work keeps
+// the same id even after a re-collection.
+import type { Candidate } from "../paintings";
+
+export type SourceId = "cma" | "met";
+
+export interface SourceRules {
+  readonly id: SourceId;
+  readonly sourceName: string;
+  readonly license: "CC0";
+  /** The human-readable page for a work, e.g. a museum's collection page. */
+  readonly sourcePage: (value: string) => boolean;
+  /** The origin an open-access image may be downloaded from. */
+  readonly imageUrl: (value: string) => boolean;
+}
+
+export interface SourceAdapter {
+  readonly id: SourceId;
+  readonly rules: SourceRules;
+  /** Discover one bounded page of candidates for a collection day. */
+  collect(day: string): Promise<Candidate[]>;
+  /** Resolve a single source-qualified work, for a bounded one-off batch. */
+  fetchById(remoteId: string): Promise<Candidate | null>;
+}
+
+export const SOURCE_PAGE_SIZE = 24;
+export const MAX_JSON_BYTES = 5 * 1024 * 1024;
+
+function parse(value: string): URL | null {
+  try {
+    return new URL(value);
+  } catch {
+    return null;
+  }
+}
+
+function plain(url: URL) {
+  return !url.search && !url.hash && !url.username && !url.password;
+}
+
+// Only documented open-access programs. Cleveland's Open Access API and The
+// Met's Open Access program both release applicable images under CC0.
+export const SOURCES: Record<SourceId, SourceRules> = {
+  cma: {
+    id: "cma",
+    sourceName: "The Cleveland Museum of Art",
+    license: "CC0",
+    sourcePage: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://clevelandart.org"
+        && /^\/art\/[\w.-]+$/.test(url.pathname) && plain(url);
+    },
+    imageUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://openaccess-cdn.clevelandart.org"
+        && /^\/[\w.-]+\/[\w.-]+_web\.jpg$/.test(url.pathname) && plain(url);
+    },
+  },
+  met: {
+    id: "met",
+    sourceName: "The Metropolitan Museum of Art",
+    license: "CC0",
+    sourcePage: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://www.metmuseum.org"
+        && /^\/art\/collection\/search\/[1-9][0-9]{0,11}$/.test(url.pathname) && plain(url);
+    },
+    imageUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://images.metmuseum.org"
+        && /^\/CRDImages\/[\w./-]+\.jpg$/.test(url.pathname) && plain(url);
+    },
+  },
+};
+
+export function sourceForId(id: string): SourceRules | null {
+  const prefix = id.split("-", 1)[0] as SourceId;
+  return SOURCES[prefix] ?? null;
+}
+
+/** The stable, source-qualified id the catalog stores for a work. */
+export function paintingId(source: SourceId, remoteId: string | number): string {
+  return `${source}-${remoteId}`;
+}
+
+/** An image URL is acceptable when at least one adapter documents its origin. */
+export function sourceImageAllowed(value: string): boolean {
+  return Object.values(SOURCES).some((rules) => rules.imageUrl(value));
+}
+
+export function boundedText(value: unknown, length: number) {
+  return typeof value === "string" ? value.trim().slice(0, length) || null : null;
+}
+
+export function dimension(value: unknown) {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 && n <= 20_000 ? n : null;
+}
+
+export async function fetchSourceJson(url: URL): Promise<unknown> {
+  const response = await fetch(url, {
+    headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10_000), redirect: "error",
+  });
+  if (!response.headers.get("content-type")?.startsWith("application/json")) {
+    throw new Error("Source did not return JSON");
+  }
+  return JSON.parse(new TextDecoder().decode(await readLimited(response, MAX_JSON_BYTES)));
+}
+
+export async function readLimited(response: Response, maxBytes: number): Promise<Uint8Array<ArrayBuffer>> {
+  if (!response.ok || !response.body || Number(response.headers.get("content-length")) > maxBytes) {
+    throw new Error(`Source response unavailable or too large (${response.status})`);
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) throw new Error("Source response exceeds size limit");
+      chunks.push(value);
+    }
+  } catch (error) {
+    await reader.cancel().catch(() => undefined);
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
