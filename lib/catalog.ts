@@ -1,4 +1,4 @@
-import { BlobPreconditionFailedError, get, put } from "@vercel/blob";
+import { BlobNotFoundError, BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
 import { z } from "zod";
 import { fixturePaintings } from "../data/paintings";
 import {
@@ -26,15 +26,45 @@ export function imagePath(id: string) {
   return `paintings/${id}.jpg`;
 }
 
-export async function readStoredCatalog(): Promise<{ catalog: Catalog; etag: string | null }> {
-  const blob = await get(CATALOG, { access: "private", useCache: false });
-  if (!blob) return { catalog: emptyCatalog, etag: null };
+async function readCatalogBody(urlOrPathname: string): Promise<Catalog | null> {
+  const blob = await get(urlOrPathname, { access: "private", useCache: false });
+  if (!blob) return null;
   if (blob.statusCode !== 200 || blob.blob.size > 200_000) {
     await blob.stream?.cancel();
     throw new Error("Unusable Toiles catalog");
   }
-  const catalog = catalogSchema.parse(await new Response(blob.stream).json());
-  return { catalog, etag: blob.blob.etag };
+  return catalogSchema.parse(await new Response(blob.stream).json());
+}
+
+export async function readStoredCatalog(): Promise<{ catalog: Catalog }> {
+  return { catalog: (await readCatalogBody(CATALOG)) ?? emptyCatalog };
+}
+
+async function headCatalog() {
+  try {
+    const metadata = await head(CATALOG);
+    if (!metadata.etag) throw new Error("Toiles catalog has no storage version");
+    return metadata;
+  } catch (error) {
+    if (error instanceof BlobNotFoundError) return null;
+    throw error;
+  }
+}
+
+export async function readCatalogForWrite(): Promise<{ catalog: Catalog; etag: string | null }> {
+  // Blob's delivery response has an HTTP cache validator. Conditional put needs
+  // the storage version from the control plane. Read directly from origin, and
+  // bracket that read so we never pair an old body with a newer version.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const before = await headCatalog();
+    if (!before) return { catalog: emptyCatalog, etag: null };
+    const catalog = await readCatalogBody(before.url);
+    const after = await headCatalog();
+    if (catalog && after?.etag === before.etag) {
+      return { catalog, etag: before.etag };
+    }
+  }
+  throw new Error("Toiles catalog changed during the origin read");
 }
 
 export async function writeCatalog(catalog: Catalog, etag: string | null) {
@@ -53,7 +83,7 @@ export async function writeCatalog(catalog: Catalog, etag: string | null) {
     if (error instanceof BlobPreconditionFailedError) return false;
     // The SDK exposes an ETag mismatch, but an initial create race may instead
     // be a general Blob error. Only treat it as a conflict if a winner exists.
-    if (etag === null && (await readStoredCatalog()).etag !== null) return false;
+    if (etag === null && await headCatalog()) return false;
     throw error;
   }
 }

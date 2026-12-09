@@ -1,5 +1,5 @@
 import { get, put } from "@vercel/blob";
-import { blobEnabled, imagePath, readStoredCatalog, writeCatalog } from "../lib/catalog";
+import { blobEnabled, imagePath, readCatalogForWrite, writeCatalog } from "../lib/catalog";
 import { curate } from "../lib/curate";
 import { collectCandidates, downloadPainting } from "../lib/museum";
 import { MAX_PAINTINGS, type Candidate, type Metadata } from "../lib/paintings";
@@ -15,7 +15,7 @@ export async function collectPaintings(day: string) {
 async function prepareBatch(day: string) {
   "use step";
   if (!blobEnabled()) throw new Error("Toiles Blob storage is not configured");
-  const existing = await readStoredCatalog();
+  const existing = await readCatalogForWrite();
   if (existing.catalog.pending) return existing.catalog.pending;
   if (existing.catalog.lastCollectedDay && existing.catalog.lastCollectedDay >= day) return null;
   const ids = new Set(existing.catalog.paintings.map((item) => item.id));
@@ -29,7 +29,7 @@ async function prepareBatch(day: string) {
 
   // A concurrent run reserved this day while the museum or model was answering.
   // Never upload a different selection if our own reservation didn't win.
-  const after = await readStoredCatalog();
+  const after = await readCatalogForWrite();
   return after.catalog.pending;
 }
 
@@ -63,7 +63,7 @@ async function storePainting(candidate: Candidate): Promise<Metadata | null> {
 async function publishBatch(day: string, assets: Metadata[]) {
   "use step";
   for (let attempt = 0; attempt < 3; attempt++) {
-    const { catalog, etag } = await readStoredCatalog();
+    const { catalog, etag } = await readCatalogForWrite();
     if (catalog.pending?.day !== day) return { day, added: 0 };
     const plan = new Set(catalog.pending.candidates.map((item) => item.id));
     const existing = new Set(catalog.paintings.map((item) => item.id));
