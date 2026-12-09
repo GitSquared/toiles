@@ -10,3 +10,8 @@ DerivedData/
 *.xcuserstate
 xcuserdata/
 *.local.toml
+
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+.workflow/
