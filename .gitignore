@@ -13,5 +13,5 @@ xcuserdata/
 
 *.tsbuildinfo
 next-env.d.ts
-.vercel/
 .workflow/
+/.swc
