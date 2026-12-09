@@ -1,6 +1,6 @@
 {
   "framework": "nextjs",
   "crons": [
-    { "path": "/api/cron/paintings", "schedule": "0 5 * * *" }
+    { "path": "/api/cron/paintings", "schedule": "0 5 * * 0" }
   ]
 }

@@ -24,3 +24,20 @@ With no credentials the gallery uses a small open-access sample catalog. The pro
 Each painting has its own URL (`/paintings/<id>`), so a view can be linked, reloaded, and closed with the browser, while the image stays behind the deployment's existing access protection.
 
 Production uses a private Vercel Blob store linked to this project and a server-only `CRON_SECRET` to authenticate the scheduler. AI Gateway can use the deployed project's identity; only set `AI_GATEWAY_API_KEY` for environments that require a separate key. Vercel, museum, and model credentials are not required for local browsing and must never be embedded in the frontend.
+
+### Sources and curation
+
+Artwork enters a catalog through a source adapter (`lib/sources/`). Each adapter owns the rights rule for one open-access program and contributes a stable, source-qualified id (`cma-<id>`, `met-<id>`). The Cleveland Museum of Art and The Metropolitan Museum of Art are configured; both release the images this app uses under CC0, and museum metadata, not the curator, decides eligibility and attribution. Te Papa, Birmingham Museums, Europeana and the Smithsonian are on the shortlist of programs to add next; being on that list is not a reuse approval.
+
+A scheduled run collects once for a UTC week (Sunday 05:00 UTC), adds at most fifteen genuinely qualifying works towards a ceiling of one hundred and twenty, keeps every image at or below 2 MiB, and publishes the catalog atomically. A run claims the week's reservation before it pays for discovery or the model, and the reservation is owned by that run id: an overlapping run bails out instead of repeating the winner's work, a published week stays terminal even for a retry, a retry may only replace a reservation whose run is confirmed failed, and a stale run cannot publish a batch another run replaced. A batch is allowed to come up short or empty rather than being padded with portraits, people-first scenes or weak matches.
+
+A work must be a wide, non-square wallpaper shape, but that shape is not treated as landscape evidence. On the no-model path a work must also carry the museum's own landscape evidence: structured subject tags where the source exposes them, otherwise a conservative title allowlist. People-first subjects are rejected on both paths, and an unknown subject is skipped rather than guessed. When the deployment's AI Gateway identity is available, the curator ranks one bounded shortlist of low-resolution thumbnails and its answer is final, so it may return fewer than the cap; without model access the same run falls back to a deterministic selection under that gate. A light/dark label is derived from each image's tonal balance, never from its title, so it is stable and cannot be moved by a metadata edit. The default model is `google/gemini-3.1-flash-lite` (`TOILES_CURATOR_MODEL` overrides it), and aggregate token use is recorded with the last run. The curator is an ordering aid and never a rights decision.
+
+### Authenticated operations
+
+The scheduler calls `GET /api/cron/paintings` with `Authorization: Bearer $CRON_SECRET`. The same route, and the same secret, also runs the bounded one-off operations as `POST /api/cron/paintings`:
+
+- `{ "seed": ["cma-141639", "met-436535"] }` collects a one-off batch of at most fifteen source-qualified works through the normal adapters, caps and publication.
+- `{ "retry": true }` retries a week only when its reservation is a confirmed failed run; a published week stays terminal and a still-running batch is never rerun.
+- `{ "task": "labels" }` backfills light/dark labels for works collected before the label existed. It reads the stored images and rewrites only the catalog; blobs, ids and order are untouched.
+- `{ "task": "compare" }` ranks one fixed shortlist with the default and the previous Flash-Lite models and returns their picks and usage. It publishes nothing and needs model access.
