@@ -6,6 +6,7 @@ import { rijks } from "./rijks";
 import { staedel } from "./staedel";
 import { wellcome } from "./wellcome";
 import { smk } from "./smk";
+import { ycba } from "./ycba";
 import { saam } from "./saam";
 import { petitPalais } from "./petit-palais";
 import { nationalmuseum } from "./nationalmuseum";
@@ -13,7 +14,7 @@ import { COMMONS_AGENT, SOURCES, readLimited, sourceForId, sourceImageAllowed, t
 
 export { SOURCES, sourceForId, sourceImageAllowed, type SourceAdapter, type SourceId } from "./source";
 
-export const ADAPTERS: readonly SourceAdapter[] = [cleveland, met, nga, rijks, staedel, wellcome, nationalmuseum, petitPalais, saam, smk];
+export const ADAPTERS: readonly SourceAdapter[] = [cleveland, met, nga, rijks, staedel, wellcome, nationalmuseum, petitPalais, saam, smk, ycba];
 
 export function adapterForId(id: string): SourceAdapter | null {
   const rules = sourceForId(id);
