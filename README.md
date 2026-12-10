@@ -112,3 +112,18 @@ ID and museum record are preserved in the index for rechecking (Commons
 No token, scraping, or registered museum API is required, and no images are
 bundled. Recheck both the museum work page and the file's individual credit
 and rights before adding or replacing a row.
+
+### Smithsonian American Art Museum
+
+The SAAM-only landscape sample is built offline from the Smithsonian's
+[anonymous Open Access bulk metadata](https://sidatasciencelab.github.io/siopenaccess/SI%20Open%20Access%20SAAM%20S3%20Example.html).
+The generator verifies the museum unit, painting classification, landscape
+topic, and the exact image's own CC0 access flag; CC0 object metadata by itself
+never qualifies. The index tracks the 16 raw input SHA-256 hashes. Download
+`00.txt`, `10.txt`, …, `f0.txt` from the official
+`https://smithsonian-open-access.s3.us-west-2.amazonaws.com/metadata/edan/saam/`
+prefix into a scratch directory, then run
+`python3 scripts/build-saam-index.py <directory-of-shards>`. The bulk files and
+photos are not bundled. The adapter uses the institution’s
+[documented bounded IDS image delivery](https://sirismm.si.edu/siris/ImageDisplay.htm),
+which needs no credentials.
