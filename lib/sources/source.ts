@@ -10,7 +10,7 @@
 // the same id even after a re-collection.
 import type { Candidate } from "../paintings";
 
-export type SourceId = "cma" | "met" | "nga" | "rijks" | "staedel" | "wellcome" | "nms" | "petitpalais" | "saam" | "smk";
+export type SourceId = "cma" | "met" | "nga" | "rijks" | "staedel" | "wellcome" | "nms" | "petitpalais" | "saam" | "smk" | "ycba";
 export const COMMONS_AGENT = "Toiles/0.1 (art catalog; https://github.com/GitSquared)";
 export const OPEN_LICENSES = ["CC0", "Public Domain Mark 1.0"] as const;
 export type OpenLicense = typeof OPEN_LICENSES[number];
@@ -213,6 +213,22 @@ export const SOURCES: Record<SourceId, SourceRules> = {
       return !!url && url.origin === "https://thumb.wikimedia.org"
         && !/%(?:2f|5c)/i.test(url.pathname)
         && /^\/wikipedia\/commons\/thumb\/[a-f0-9]\/[a-f0-9]{2}\/([A-Za-z0-9_.%()-]+%2C_KMS[1-9][0-9]{0,6}%2C_Statens_Museum_for_Kunst\.jpg)\/1280px-\1$/.test(url.pathname)
+        && plain(url);
+    },
+  },
+  ycba: {
+    id: "ycba",
+    sourceName: "Yale Center for British Art",
+    licenses: ["CC0"],
+    sourcePage: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://collections.britishart.yale.edu"
+        && /^\/catalog\/tms:[1-9][0-9]{0,11}$/.test(url.pathname) && plain(url);
+    },
+    imageUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://images.collections.yale.edu"
+        && /^\/iiif\/2\/ycba:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/full\/!1600,1600\/0\/default\.jpg$/.test(url.pathname)
         && plain(url);
     },
   },
