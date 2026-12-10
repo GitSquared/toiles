@@ -9,11 +9,16 @@ import type { Painting } from "../lib/paintings";
 import { GallerySkeleton } from "./gallery-skeleton";
 import { SourceFilterBar } from "./source-filter";
 
-// A painting opened from the grid is a pushed history entry, so closing the
-// viewer can step back to the gallery. A painting opened from a pasted URL has
-// no gallery entry behind it, so closing replaces the current entry instead of
-// leaving the site. The module holds the flag across the route remount.
-let openedFromGrid = false;
+// Keep one in-tab snapshot for the grid entry immediately behind a painting.
+// Don't persist it across reloads or reuse it for a changed catalog.
+type GridReturn = {
+  identity: string;
+  paintingId: string;
+  items: Painting[];
+  next: string | null;
+  scrollY: number;
+};
+let previousGrid: GridReturn | null = null;
 
 function sourceLink(url: string): string | undefined {
   try {
@@ -37,7 +42,9 @@ function ArtworkImage({ src, priority = false }: { src: string; priority?: boole
   );
 }
 
-export function Gallery({ page, selectedPainting }: { page: GalleryPage<Painting>; selectedPainting?: Painting }) {
+export function Gallery({
+  page, identity, selectedPainting,
+}: { page: GalleryPage<Painting>; identity: string; selectedPainting?: Painting }) {
   const router = useRouter();
   const pathname = usePathname();
   const current = page.source;
@@ -49,7 +56,8 @@ export function Gallery({ page, selectedPainting }: { page: GalleryPage<Painting
   const request = useRef<AbortController | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const manualFocus = useRef<string | null>(null);
-  const newLink = useRef<HTMLAnchorElement | null>(null);
+  const returnScroll = useRef<number | null>(null);
+  const openedFromGrid = useRef(previousGrid?.paintingId === selectedPainting?.id && previousGrid?.identity === identity);
   const [selected, setSelected] = useState<Painting | null>(selectedPainting ?? null);
   const loadMore = useCallback(async (manual: boolean) => {
     if (!next || request.current || selected) return;
@@ -83,13 +91,24 @@ export function Gallery({ page, selectedPainting }: { page: GalleryPage<Painting
     }
   }, [current, next, selected, visible]);
 
+  useEffect(() => {
+    if (selectedPainting || !previousGrid) return;
+    const saved = previousGrid;
+    previousGrid = null;
+    if (saved.identity !== identity) return;
+    manualFocus.current = saved.paintingId;
+    returnScroll.current = saved.scrollY;
+    setVisible([...saved.items]);
+    setNext(saved.next);
+  }, [identity, selectedPainting]);
+
   useEffect(() => () => {
     request.current?.abort();
     request.current = null;
   }, []);
 
   useEffect(() => {
-    if (!next || error || selected || !sentinel.current || !("IntersectionObserver" in window)) return;
+    if (!next || error || selected || !sentinel.current || typeof window.IntersectionObserver !== "function") return;
     const observer = new IntersectionObserver(([entry]) => {
       if (entry?.isIntersecting) void loadMore(false);
     }, { rootMargin: "280px 0px" });
@@ -98,8 +117,14 @@ export function Gallery({ page, selectedPainting }: { page: GalleryPage<Painting
   }, [error, loadMore, next, selected]);
 
   useEffect(() => {
-    if (manualFocus.current && newLink.current) {
-      newLink.current.focus();
+    if (!manualFocus.current) return;
+    const link = document.getElementById(`painting-link-${manualFocus.current}`);
+    if (link) {
+      link.focus({ preventScroll: returnScroll.current !== null });
+      if (returnScroll.current !== null) {
+        window.scrollTo({ top: returnScroll.current, behavior: "instant" });
+        returnScroll.current = null;
+      }
       manualFocus.current = null;
     }
   }, [visible]);
@@ -120,8 +145,8 @@ export function Gallery({ page, selectedPainting }: { page: GalleryPage<Painting
 
   function handleClose() {
     setSelected(null);
-    if (openedFromGrid) {
-      openedFromGrid = false;
+    if (openedFromGrid.current) {
+      openedFromGrid.current = false;
       router.back();
       return;
     }
@@ -141,10 +166,12 @@ export function Gallery({ page, selectedPainting }: { page: GalleryPage<Painting
               <Link
                 className="painting"
                 href={paintingHref(painting.id, current)}
-                ref={painting.id === manualFocus.current ? newLink : undefined}
+                id={`painting-link-${painting.id}`}
                 aria-haspopup="dialog"
                 prefetch={false}
-                onNavigate={() => { openedFromGrid = true; }}
+                onNavigate={() => {
+                  previousGrid = { identity, paintingId: painting.id, items: visible, next, scrollY: window.scrollY };
+                }}
               >
                 <span className="painting-frame">
                   <ArtworkImage src={painting.thumbnailUrl || painting.imageUrl} priority={index < 3} />

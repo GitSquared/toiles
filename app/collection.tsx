@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Painting } from "../lib/paintings";
 import { Gallery } from "./gallery";
 import { galleryPage } from "../lib/gallery-page";
@@ -16,6 +17,9 @@ export function Collection({
   selected?: Painting;
 }) {
   const page = galleryPage(paintings, queried);
+  const identity = createHash("sha256")
+    .update(JSON.stringify([page.source, paintings.map(({ id }) => id)]))
+    .digest("base64url");
   return (
     <main className="shell">
       <header className="masthead">
@@ -30,7 +34,7 @@ export function Collection({
           {page.total > 0 && <p className="eyebrow collection-count">{page.total} {page.total === 1 ? "painting" : "paintings"}</p>}
         </div>
         {paintings.length > 0 ? (
-          <Gallery key={JSON.stringify([page.source, selected?.id, page.items.map(({ id }) => id), page.total])} page={page} selectedPainting={selected} />
+          <Gallery key={`${identity}:${selected?.id ?? ""}`} identity={identity} page={page} selectedPainting={selected} />
         ) : (
           <div className="empty">
             <p className="empty-title">{unavailable ? "The collection is unavailable." : "Nothing on the walls yet."}</p>

@@ -1,6 +1,6 @@
 import { GallerySkeleton } from "./gallery-skeleton";
 
-export default function LoadingGallery() {
+export function LoadingGallery() {
   return (
     <main className="shell">
       <header className="masthead">
