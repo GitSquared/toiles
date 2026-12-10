@@ -2,9 +2,11 @@ import { start } from "workflow/api";
 import { checkCronRequest, utcToday } from "../../../../lib/cron";
 import { gatewayAvailable } from "../../../../lib/curate";
 import { MAX_BATCH, PAINTING_ID } from "../../../../lib/paintings";
+import { isUtcDay } from "../../../../lib/proposals";
 import { backfillPaletteLabels } from "../../../../workflows/backfill-labels";
 import { collectPaintings } from "../../../../workflows/collect-paintings";
 import { compareCuratorsForDay } from "../../../../workflows/compare-curators";
+import { proposePaintings } from "../../../../workflows/propose-paintings";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -36,6 +38,13 @@ export async function POST(request: Request) {
     { task?: unknown; seed?: unknown; retry?: unknown; day?: unknown } | null;
   const day = typeof body?.day === "string" && DAY.test(body.day) ? body.day : utcToday();
 
+  if (body?.task === "propose") {
+    if (body.day !== undefined && (typeof body.day !== "string" || !isUtcDay(body.day))) {
+      return new Response("Invalid UTC proposal day", { status: 400 });
+    }
+    const run = await start(proposePaintings, [day]);
+    return Response.json({ accepted: true, task: "propose", runId: run.runId }, { status: 202 });
+  }
   if (body?.task === "labels") {
     const run = await start(backfillPaletteLabels, []);
     return Response.json({ accepted: true, task: "labels", runId: run.runId }, { status: 202 });
