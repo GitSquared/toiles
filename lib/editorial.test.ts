@@ -25,6 +25,8 @@ test("the image endpoint does not serve a declined work even with Blob configure
       params: Promise.resolve({ id }),
     });
     assert.equal(response.status, 404);
+    assert.equal(response.headers.get("vercel-cdn-cache-control"), "no-store");
+    assert.equal(response.headers.get("vercel-cache-tag"), null);
   }
   assert.equal(network.mock.callCount(), 0);
 });
