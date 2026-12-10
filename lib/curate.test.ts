@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   DEFAULT_CURATOR_MODEL, compareCurators, curate, eligibleForModel, hasLandscapeShape,
-  modelCandidates, qualifiesDeterministically, type ThumbnailLoader,
+  modelCandidates, type ThumbnailLoader, type VisualRanker,
 } from "./curate";
 import { MAX_BATCH, type Candidate } from "./paintings";
 import type { Thumbnail } from "./palette";
@@ -52,23 +52,56 @@ test("landscape shape is a wallpaper shape, not a subject", () => {
   assert.equal(hasLandscapeShape({ width: null, height: null }), false);
 });
 
-test("the no-model path needs a source-confirmed landscape and may return nothing", async () => {
-  const mixed = [
-    candidate(ids(1)[0]),
-    candidate("cma-101", { width: 700, height: 1000 }),
-    candidate("cma-102", { subject: "people" }),
-    candidate("cma-103", { subject: "unknown" }),
-    candidate("cma-104", { width: 1600, height: 900 }),
-  ];
-  const { selected } = await curate(mixed, MAX_BATCH, { loadThumbnail: loader() });
-  assert.deepEqual(selected.map((item) => item.id), ["cma-100", "cma-104"]);
-
-  const none = [candidate("cma-201", { subject: "unknown" }), candidate("cma-202", { width: 800, height: 800 })];
-  const empty = await curate(none, MAX_BATCH, { loadThumbnail: loader() });
-  assert.deepEqual(empty.selected, []);
+const visualRank: VisualRanker = async ({ shortlist, count, model }) => ({
+  ids: shortlist.slice(0, count).map(({ id }) => id),
+  usage: { model, calls: 1, images: shortlist.length, inputTokens: 42, outputTokens: 8 },
 });
 
-test("a wide people-first fixture is rejected by both curation paths", async () => {
+test("curation fails without Gateway credentials before loading images", async (t) => {
+  for (const key of ["AI_GATEWAY_API_KEY", "VERCEL_OIDC_TOKEN"]) {
+    const original = process.env[key];
+    t.after(() => { if (original !== undefined) process.env[key] = original; });
+    delete process.env[key];
+  }
+  const original = process.env.VERCEL;
+  t.after(() => {
+    if (original === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = original;
+  });
+  delete process.env.VERCEL;
+  await assert.rejects(curate([candidate("cma-100")], 1, {
+    loadThumbnail: async () => { throw new Error("must not load"); },
+  }), /Gateway credentials/);
+});
+
+test("configured Gateway and zero eligible images is a valid no-call result", async (t) => {
+  const key = "AI_GATEWAY_API_KEY";
+  const original = process.env[key];
+  t.after(() => {
+    if (original === undefined) delete process.env[key];
+    else process.env[key] = original;
+  });
+  // This is a dummy, not a network credential. The all-ineligible gate must
+  // return before the real ranker can attempt to use it.
+  process.env[key] = "local-test-unused";
+  const result = await curate([candidate("cma-100", { subject: "people" })], 1, {
+    loadThumbnail: loader(),
+  });
+  assert.deepEqual(result.selected, []);
+  assert.equal(result.usage.calls, 0);
+});
+
+test("a Gateway rank failure propagates, with no rescue picks or alternate ranker", async () => {
+  let calls = 0;
+  const failure = new Error("Gateway unavailable");
+  await assert.rejects(curate([candidate("cma-100")], 1, {
+    loadThumbnail: loader(),
+    rank: async () => { calls++; throw failure; },
+  }), (error) => error === failure);
+  assert.equal(calls, 1);
+});
+
+test("a wide people-first fixture is rejected before ranking", async () => {
   const peopleFirst = candidate("cma-147016", {
     title: "Virgin and Child in a Landscape",
     subject: classifySubject("Virgin and Child in a Landscape"),
@@ -77,10 +110,11 @@ test("a wide people-first fixture is rejected by both curation paths", async () 
   });
   assert.equal(peopleFirst.subject, "people");
   assert.equal(hasLandscapeShape(peopleFirst), true);
-  assert.equal(qualifiesDeterministically(peopleFirst), false);
   assert.equal(eligibleForModel(peopleFirst), false);
 
-  const none = await curate([peopleFirst], MAX_BATCH, { loadThumbnail: loader() });
+  const none = await curate([peopleFirst], MAX_BATCH, {
+    loadThumbnail: loader(), rank: async () => { throw new Error("must not call the model"); },
+  });
   assert.deepEqual(none.selected, []);
 
   let seen: string[] = [];
@@ -95,9 +129,8 @@ test("a wide people-first fixture is rejected by both curation paths", async () 
   assert.ok(!seen.includes("cma-147016"));
 });
 
-test("the real Boudin \"Beach Scene\" is not deterministic landscape evidence", async () => {
-  // Cleveland 1917.63: wide, and its title only says "beach", so it stays out
-  // of the deterministic batch. The model may still judge the image itself.
+test("the real Boudin \"Beach Scene\" is unknown subject evidence", async () => {
+  // Cleveland 1917.63: wide, but only a visual ranker may judge its unknown subject.
   const boudin = candidate("cma-98000", {
     title: "Beach Scene",
     artist: "Eugène Boudin",
@@ -111,14 +144,10 @@ test("the real Boudin \"Beach Scene\" is not deterministic landscape evidence", 
   });
   assert.equal(boudin.subject, "unknown");
   assert.equal(hasLandscapeShape(boudin), true);
-  assert.equal(qualifiesDeterministically(boudin), false);
   assert.equal(eligibleForModel(boudin), true);
 
-  const none = await curate([boudin], MAX_BATCH, { loadThumbnail: loader() });
-  assert.deepEqual(none.selected, []);
-
   // The comparison fixture includes it so both curator candidates see the same
-  // ambiguous work; the model pool, not the deterministic one, is what they see.
+  // ambiguous work from its image.
   let seen: string[] = [];
   const rank = async ({ shortlist, model }: { shortlist: Candidate[]; model: string }) => {
     seen = shortlist.map((item) => item.id);
@@ -126,25 +155,6 @@ test("the real Boudin \"Beach Scene\" is not deterministic landscape evidence", 
   };
   await compareCurators([boudin, ...ids(3).map((id) => candidate(id))], 2, { loadThumbnail: loader(), rank });
   assert.ok(seen.includes("cma-98000"));
-});
-
-test("without model access curation is a bounded, deterministic selection", async () => {
-  const candidates = ids(20).map((id) => candidate(id));
-  const { selected, usage } = await curate(candidates, 4, { loadThumbnail: loader() });
-  assert.equal(selected.length, 4);
-  assert.equal(usage.calls, 0);
-  assert.equal(usage.model, null);
-  assert.deepEqual(selected.map((item) => item.id), ids(4));
-  assert.ok(selected.every((item) => item.palette === "light"));
-});
-
-test("a batch aims for both palettes rather than a single tone", async () => {
-  const candidates = ids(4).map((id) => candidate(id));
-  const { selected } = await curate(candidates, 2, {
-    loadThumbnail: loader({ "cma-102": "dark" }),
-  });
-  assert.equal(selected.length, 2);
-  assert.deepEqual(new Set(selected.map((item) => item.palette)), new Set(["light", "dark"]));
 });
 
 test("a source that reports no size is gated on the decoded thumbnail", async () => {
@@ -156,11 +166,11 @@ test("a source that reports no size is gated on the decoded thumbnail", async ()
     upstreamImage: "https://images.metmuseum.org/CRDImages/ep/web-large/DP-1.jpg",
   });
   const landscape = await curate([met], MAX_BATCH, {
-    loadThumbnail: loader({}, { "met-200": [1500, 700] }),
+    loadThumbnail: loader({}, { "met-200": [1500, 700] }), rank: visualRank,
   });
   assert.deepEqual(landscape.selected.map((item) => item.id), ["met-200"]);
   const portrait = await curate([met], MAX_BATCH, {
-    loadThumbnail: loader({}, { "met-200": [700, 1500] }),
+    loadThumbnail: loader({}, { "met-200": [700, 1500] }), rank: visualRank,
   });
   assert.deepEqual(portrait.selected, []);
 });
@@ -184,20 +194,15 @@ test("a model answer below the quota stays below it, including zero", async () =
   assert.equal(none.usage.calls, 1);
 });
 
-test("a model rank only reorders works that passed the shape and subject gates", async () => {
-  const candidates = [
-    ...ids(4).map((id) => candidate(id)),
-    candidate("cma-200", { width: 700, height: 1000 }),
-    candidate("cma-201", { subject: "people" }),
-  ];
-  const rank = async ({ shortlist, model }: { shortlist: Candidate[]; model: string }) => ({
-    ids: ["cma-200", "cma-201", shortlist[2].id, "not-a-painting"],
-    usage: { model, calls: 1, images: shortlist.length, inputTokens: 0, outputTokens: 0 },
-  });
-  const { selected } = await curate(candidates, MAX_BATCH, { loadThumbnail: loader(), rank });
-  assert.equal(selected.some((item) => item.id === "cma-200"), false);
-  assert.equal(selected.some((item) => item.id === "cma-201"), false);
-  assert.equal(selected[0].id, "cma-102");
+test("invalid model picks fail instead of choosing any replacement", async () => {
+  const eligible = candidate("cma-100");
+  const excluded = candidate("cma-201", { subject: "people" });
+  for (const ids of [["cma-201"], ["not-a-painting"], [eligible.id, eligible.id], ["cma-200", eligible.id]]) {
+    await assert.rejects(curate([eligible, excluded], 1, {
+      loadThumbnail: loader(),
+      rank: async ({ model }) => ({ ids, usage: { model, calls: 1, images: 1, inputTokens: 0, outputTokens: 0 } }),
+    }), /invalid painting selection/);
+  }
 });
 
 test("the shortlist is bounded and keeps every source represented", () => {
@@ -222,14 +227,6 @@ test("the curator comparison runs both models on one fixed shortlist", async () 
   const results = await compareCurators(candidates, 2, { loadThumbnail: loader(), rank });
   assert.deepEqual(models, ["google/gemini-2.5-flash-lite", "google/gemini-3.1-flash-lite"]);
   assert.deepEqual(results.map((result) => result.model), models);
-});
-
-test("fallback does not promote urban waterfront titles to natural landscapes", () => {
-  const title = "Copenhagen Harbor by Moonlight";
-  const harbor = candidate("met-439343", { title, subject: classifySubject(title) });
-  assert.equal(qualifiesDeterministically(harbor), false);
-  assert.equal(eligibleForModel(harbor), true);
-  assert.equal(qualifiesDeterministically(candidate("cma-194", { title: "Rocky coast at dusk" })), true);
 });
 
 test("curator never judges a candidate from the title alone", async () => {

@@ -1,8 +1,8 @@
 import { get, put } from "@vercel/blob";
-import { getWorkflowMetadata } from "workflow";
+import { FatalError, getWorkflowMetadata } from "workflow";
 import { getRun } from "workflow/api";
-import { blobEnabled, imagePath, readCatalogForWrite, writeCatalog, type Catalog } from "../lib/catalog";
-import { curate, type CurationUsage } from "../lib/curate";
+import { blobEnabled, imagePath, readCatalogForWrite, releaseUnfilledReservation, writeCatalog, type Catalog } from "../lib/catalog";
+import { curate, gatewayAvailable, type CurationResult, type CurationUsage } from "../lib/curate";
 import { isEditoriallyExcluded } from "../lib/editorial";
 import { prepareThumbnail } from "../lib/palette";
 import { resolveReviewedSeed, type ApprovedImages } from "../lib/reviewed-seed";
@@ -52,6 +52,7 @@ async function reservationFailed(pending: NonNullable<Catalog["pending"]>) {
 async function prepareBatch(day: string, options: CollectOptions) {
   "use step";
   if (!blobEnabled()) throw new Error("Toiles Blob storage is not configured");
+  if (!gatewayAvailable()) throw new FatalError("Curator AI Gateway credentials are unavailable");
   const runId = getWorkflowMetadata().workflowRunId;
   const oneOff = Boolean(options.seed?.length);
   const catchUp = options.catchUp === true;
@@ -87,7 +88,19 @@ async function prepareBatch(day: string, options: CollectOptions) {
 
   // A short or empty batch is a valid outcome: the curator may find nothing
   // that genuinely qualifies.
-  const { selected, usage } = await curate(source, remaining);
+  let curation: CurationResult;
+  try {
+    curation = await curate(source, remaining);
+  } catch {
+    try {
+      await releaseUnfilledReservation(day, runId);
+    } catch {
+      // If Blob is down as well, the confirmed failed-run retry still works.
+      console.warn("Toiles could not release its failed curator reservation");
+    }
+    throw new FatalError("Curator ranking failed; no paintings were published");
+  }
+  const { selected, usage } = curation;
 
   // Fill the reservation only while this run still owns it. If another run
   // replaced it while the source or the model was answering, hand it back.

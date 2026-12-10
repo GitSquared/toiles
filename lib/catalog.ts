@@ -136,6 +136,21 @@ export async function writeCatalog(catalog: Catalog, etag: string | null) {
   }
 }
 
+// A failed Curator run may release only its own unfilled reservation. If a
+// concurrent operation moved the catalog, keep its changes and retry the CAS.
+export async function releaseUnfilledReservation(
+  day: string, runId: string,
+  storage = { read: readCatalogForWrite, write: writeCatalog },
+) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { catalog, etag } = await storage.read();
+    const pending = catalog.pending;
+    if (pending?.day !== day || pending.runId !== runId || pending.filled) return;
+    if (await storage.write({ ...catalog, pending: null }, etag)) return;
+  }
+  throw new Error("Toiles could not release its unfilled reservation");
+}
+
 export async function readCatalog(): Promise<Painting[]> {
   if (!blobEnabled()) return visiblePaintings(fixturePaintings);
   try {

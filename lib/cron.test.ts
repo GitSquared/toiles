@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { FatalError } from "workflow";
+import { collectPaintings } from "../workflows/collect-paintings";
+import { compareCuratorsForDay } from "../workflows/compare-curators";
+import { proposePaintings } from "../workflows/propose-paintings";
 import { GET, POST } from "../app/api/cron/paintings/route";
 import { planPaintingOperation } from "./painting-cron";
 
 test("the painting route requires the existing secret and won't start without Blob", async (t) => {
-  const keys = ["CRON_SECRET", "BLOB_READ_WRITE_TOKEN"] as const;
+  const keys = ["CRON_SECRET", "BLOB_READ_WRITE_TOKEN", "AI_GATEWAY_API_KEY", "VERCEL"] as const;
   const previous = keys.map((key) => process.env[key]);
   t.after(() => keys.forEach((key, index) => {
     const value = previous[index];
@@ -24,6 +28,24 @@ test("the painting route requires the existing secret and won't start without Bl
   assert.equal((await GET(request("Bearer test-cron"))).status, 503);
 
   process.env.BLOB_READ_WRITE_TOKEN = "dummy-token";
+  delete process.env.AI_GATEWAY_API_KEY;
+  delete process.env.VERCEL;
+  assert.equal((await GET(request("Bearer test-cron"))).status, 503);
+  for (const body of [
+    { task: "propose" },
+    { task: "compare" },
+    { seed: ["cma-141639"], approvedImages: {
+      "cma-141639": "https://openaccess-cdn.clevelandart.org/2014.12/2014.12_web.jpg",
+    } },
+  ]) {
+    const response = await POST(new Request("https://test.invalid/api/cron/paintings", {
+      method: "POST",
+      headers: { authorization: "Bearer test-cron", "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }));
+    assert.equal(response.status, 503, JSON.stringify(body));
+    assert.match(await response.text(), /model access/);
+  }
   for (const body of [
     { task: "porpose" }, { task: null }, { task: "publish", seed: ["cma-141639"] },
     { retry: true }, {}, { task: "propose", day: "2026-02-29" },
@@ -57,4 +79,27 @@ test("the Sunday invocation is a proposal, and only explicit seeds publish", () 
   assert.equal("error" in planPaintingOperation("POST", day, { seed: ["cma-141639"] }), true);
   assert.equal("error" in planPaintingOperation("POST", day, { retry: true }), true);
   assert.equal("error" in planPaintingOperation("POST", day, { task: "porpose", seed: ["cma-141639"] }), true);
+});
+
+
+test("direct workflow invocations fail without retry when Gateway configuration is missing", async (t) => {
+  const keys = ["BLOB_READ_WRITE_TOKEN", "VERCEL", "AI_GATEWAY_API_KEY"] as const;
+  const previous = keys.map((key) => process.env[key]);
+  t.after(() => keys.forEach((key, index) => {
+    const value = previous[index];
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }));
+  process.env.BLOB_READ_WRITE_TOKEN = "dummy-token";
+  delete process.env.VERCEL;
+  delete process.env.AI_GATEWAY_API_KEY;
+  const day = "2026-12-10";
+  for (const invoke of [
+    () => collectPaintings(day, { seed: ["cma-141639"] }),
+    () => compareCuratorsForDay(day),
+    () => proposePaintings(day),
+  ]) {
+    await assert.rejects(invoke, (error) =>
+      error instanceof FatalError && /Gateway credentials/.test(error.message));
+  }
 });
