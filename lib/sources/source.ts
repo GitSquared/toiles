@@ -10,7 +10,7 @@
 // the same id even after a re-collection.
 import type { Candidate } from "../paintings";
 
-export type SourceId = "cma" | "met" | "nga" | "rijks" | "staedel" | "wellcome" | "nms";
+export type SourceId = "cma" | "met" | "nga" | "rijks" | "staedel" | "wellcome" | "nms" | "petitpalais";
 export const COMMONS_AGENT = "Toiles/0.1 (art catalog; https://github.com/GitSquared)";
 export const OPEN_LICENSES = ["CC0", "Public Domain Mark 1.0"] as const;
 export type OpenLicense = typeof OPEN_LICENSES[number];
@@ -163,6 +163,23 @@ export const SOURCES: Record<SourceId, SourceRules> = {
         || !plain(url) || /%(?:2f|5c)/i.test(url.pathname)) return false;
       const match = /^\/wikipedia\/commons\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/([^/]+_-_Nationalmuseum_-_[1-9][0-9]{0,11}\.tif)\/lossy-page1-1280px-([^/]+)\.jpg$/.exec(url.pathname);
       return !!match && match[1] === match[2];
+    },
+  },
+  petitpalais: {
+    id: "petitpalais",
+    sourceName: "Petit Palais (Paris Musées)",
+    licenses: ["CC0"],
+    sourcePage: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://www.parismuseescollections.paris.fr"
+        && /^\/fr\/petit-palais\/oeuvres\/[a-z0-9-]{1,140}$/.test(url.pathname) && plain(url);
+    },
+    imageUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://thumb.wikimedia.org"
+        && !/%(?:2f|5c)/i.test(url.pathname)
+        && /^\/wikipedia\/commons\/thumb\/[a-f0-9]\/[a-f0-9]{2}\/([A-Za-z0-9_.%()-]+\.jpg)\/1280px-\1$/.test(url.pathname)
+        && plain(url);
     },
   },
 };

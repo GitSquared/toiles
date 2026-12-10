@@ -98,3 +98,17 @@ The Swedish Nationalmuseum [officially released paintings as public domain](http
 The bounded index (`nms-<museum object id>`) joins records in the museum-linked [LIDO snapshot](https://github.com/NationalmuseumSWE/WikidataCollection/tree/84ab04e38fb82b459134f6755fa48710c00d43df) to exact TIFFs in the partner release. At collection time one public Commons query verifies up to 24 exact file identities, original hashes, rights and partner category, then checks the 1280px JPEG derivative corresponds to that original. No credential, scraping, general Commons feed, or full-resolution TIFF download is required.
 
 To regenerate the index, place the three pinned `valid_items_transform_*.tgz` archives and `verified-*.json` Commons Action API responses in a scratch directory. Start with up to two 30-file pages in the Commons categories “Landscape paintings in the Nationalmuseum Stockholm”, “Marine paintings in the Nationalmuseum Stockholm” and “19th-century landscape paintings in the Nationalmuseum Stockholm”. Take the wide single-file candidates listed in the [partnership](https://commons.wikimedia.org/wiki/Category:Images_from_the_Nationalmuseum_Stockholm) and re-query their page IDs (up to 30 per request) with `action=query&format=json&formatversion=2&prop=imageinfo&iiprop=url%7Csize%7Cmime%7Cextmetadata%7Csha1&iiextmetadatafilter=Categories%7CCopyrighted%7CLicense%7CRestrictions&iiurlwidth=1280`. Save those recheck responses as `verified-*.json` and run `python3 scripts/index-nationalmuseum.py /path/to/scratch > data/nationalmuseum-open-access.json`.
+
+### Petit Palais (Paris Musées)
+
+The shortlist contains manually verified landscape paintings from the
+[Paris Musées Open Content programme](https://www.parismuseescollections.paris.fr/fr/les-images-sous-droits).
+Each entry must have the official work page's CC0 image notice and matching
+Petit Palais accession, plus a public-domain file from the
+[Paris Musées Wikimedia partnership](https://commons.wikimedia.org/wiki/Commons:Paris_Mus%C3%A9es)
+that credits and links to the same museum work. The exact Commons file page
+ID and museum record are preserved in the index for rechecking (Commons
+`?curid=<commonsPage>`); only its verified 1280-pixel JPEG is read by Toiles.
+No token, scraping, or registered museum API is required, and no images are
+bundled. Recheck both the museum work page and the file's individual credit
+and rights before adding or replacing a row.
