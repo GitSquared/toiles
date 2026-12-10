@@ -49,7 +49,7 @@ function FacetSelect({ label, dimension, choices, current, total }: {
   return (
     <label className="facet-select">
       <span>{label}</span>
-      <select name={dimension} defaultValue={current}>
+      <select name={dimension} aria-label={label} defaultValue={current}>
         <option value="all">{`All ${label.toLowerCase()}s (${total})`}</option>
         {choices.map(({ id, name, count }) => (
           <option key={id} value={id} disabled={count === 0 && id !== current}>{name} ({count})</option>
