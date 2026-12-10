@@ -1,3 +1,5 @@
+import { periodName, periodsOf } from "./gallery-period";
+
 // The gallery filter is UI state, not catalog data: it groups an already-read
 // catalog by where each work comes from and reads that choice from the URL.
 // A painting's source-qualified id (`<source>-<remoteId>`) carries a stable
@@ -11,6 +13,8 @@ export const ALL_SOURCES = "all";
 export interface FilterablePainting {
   id: string;
   sourceName: string;
+  artist?: string | null;
+  date?: string | null;
 }
 
 export interface SourceFacet {
@@ -60,12 +64,115 @@ export function filterPaintings<T extends FilterablePainting>(
 }
 
 /** The gallery URL for a source, kept clean when nothing is filtered. */
-export function filterHref(source: string): string {
-  return source === ALL_SOURCES ? "/" : `/?source=${encodeURIComponent(source)}`;
+export function filterHref(filters: GalleryFilters | string): string {
+  return filteredPath("/", filters);
 }
 
 /** The shareable URL for one painting, carrying the active filter with it. */
-export function paintingHref(id: string, source: string): string {
-  const base = `/paintings/${encodeURIComponent(id)}`;
-  return source === ALL_SOURCES ? base : `${base}?source=${encodeURIComponent(source)}`;
+export function paintingHref(id: string, filters: GalleryFilters | string): string {
+  return filteredPath(`/paintings/${encodeURIComponent(id)}`, filters);
+}
+
+function filteredPath(path: string, filters: GalleryFilters | string) {
+  const query = galleryParams(typeof filters === "string" ? { ...DEFAULT_FILTERS, source: filters } : filters).toString();
+  return query ? `${path}?${query}` : path;
+}
+
+export type GalleryFilter = "source" | "painter" | "period";
+export type GalleryFilters = Record<GalleryFilter, string>;
+export type GalleryQuery = Partial<Record<GalleryFilter, string | string[] | null>>;
+export type GalleryFacets = Record<GalleryFilter, SourceFacet[]>;
+export const FILTER_KEYS: readonly GalleryFilter[] = ["source", "painter", "period"];
+export const DEFAULT_FILTERS: GalleryFilters = { source: "all", painter: "all", period: "all" };
+export const FILTER_LENGTH: Record<GalleryFilter, number> = { source: 32, painter: 500, period: 10 };
+export const NO_ARTIST = "~unknown";
+
+function painterName(artist: string | null | undefined) {
+  const name = artist?.trim().replace(/\s+/g, " ")
+    // Some collections attach a nationality/lifespan after the painter's name.
+    // Strip that data only when the trailing parentheses contain an explicit lifespan.
+    .replace(/\s*\((?:[\p{L} .'-]+,\s*)?[12]\d{3}\s*[-–—]\s*[12]\d{3}\s*\)$/u, "");
+  return !name || /^(?:(?:artist\s+)?unknown(?:\s+artist)?|anonymous|unidentified(?:\s+artist)?)$/i.test(name)
+    ? null : name;
+}
+
+export function painterIdOf(artist: string | null | undefined) {
+  // Use the museum's actual name, not a transliterated slug (which can collide).
+  const name = painterName(artist);
+  const normalized = name?.normalize("NFC").toLocaleLowerCase("en")
+    .replace(/(\p{L})[-‐‑–—](?=\p{L})/gu, "$1 ")
+    .slice(0, FILTER_LENGTH.painter);
+  // Escape the special values without misclassifying genuine names.
+  return normalized ? (normalized === "all" || normalized.startsWith("~") ? "~" + normalized : normalized) : NO_ARTIST;
+}
+
+export function galleryQuery(params: URLSearchParams): GalleryQuery {
+  const result: GalleryQuery = {};
+  for (const key of FILTER_KEYS) {
+    const values = params.getAll(key);
+    if (values.length === 1) result[key] = values[0];
+  }
+  return result;
+}
+
+export function galleryParams(filters: GalleryFilters) {
+  const params = new URLSearchParams();
+  for (const key of FILTER_KEYS) if (filters[key] !== DEFAULT_FILTERS[key]) params.set(key, filters[key]);
+  return params;
+}
+
+export function hasGalleryFilters(filters: GalleryFilters) {
+  return FILTER_KEYS.some((key) => filters[key] !== DEFAULT_FILTERS[key]);
+}
+
+export function filterGallery<T extends FilterablePainting>(paintings: readonly T[], query: GalleryQuery) {
+  const indexed = paintings.map((painting) => ({
+    painting,
+    source: sourceIdOf(painting),
+    painter: painterIdOf(painting.artist),
+    period: periodsOf(painting.date),
+  }));
+  const counts: Record<GalleryFilter, Map<string, SourceFacet>> = {
+    source: new Map(), painter: new Map(), period: new Map(),
+  };
+  const names = (item: typeof indexed[number]) => ({
+    source: [[item.source, item.painting.sourceName]],
+    painter: [[item.painter, painterName(item.painting.artist) ?? "Unknown painter"]],
+    period: item.period.map((period) => [period, periodName(period)]),
+  });
+  const facetsByPainting = indexed.map((item) => {
+    const namesByKey = names(item);
+    for (const key of FILTER_KEYS) for (const [id, name] of namesByKey[key]) {
+      if (id !== undefined && name !== undefined && !counts[key].has(id)) counts[key].set(id, { id, name, count: 0 });
+    }
+    return namesByKey;
+  });
+  const filters = { ...DEFAULT_FILTERS };
+  for (const key of FILTER_KEYS) {
+    const value = query[key];
+    if (typeof value === "string" && value.length <= FILTER_LENGTH[key] && counts[key].has(value)) filters[key] = value;
+  }
+
+  const allCounts: Record<GalleryFilter, number> = { source: 0, painter: 0, period: 0 };
+  const matching = indexed.filter((item, index) => {
+    const mismatch = FILTER_KEYS.filter((key) => filters[key] !== DEFAULT_FILTERS[key]
+      && (key === "period" ? !item.period.includes(filters.period) : item[key] !== filters[key]));
+    // Each count represents choosing that option with the OTHER filters unchanged.
+    for (const key of FILTER_KEYS) if (mismatch.length === 0 || (mismatch.length === 1 && mismatch[0] === key)) {
+      allCounts[key]++;
+      for (const [id] of facetsByPainting[index]![key]) {
+        const facet = id === undefined ? undefined : counts[key].get(id);
+        if (facet) facet.count++;
+      }
+    }
+    return mismatch.length === 0;
+  }).map((item) => item.painting);
+  const alpha = (a: SourceFacet, b: SourceFacet) => a.name.localeCompare(b.name, "en");
+  const periodOrder = (a: SourceFacet, b: SourceFacet) => (Number(a.id) || 100) - (Number(b.id) || 100);
+  const facets: GalleryFacets = {
+    source: [...counts.source.values()].sort(alpha),
+    painter: [...counts.painter.values()].sort((a, b) => Number(a.id === NO_ARTIST) - Number(b.id === NO_ARTIST) || alpha(a, b)),
+    period: [...counts.period.values()].sort(periodOrder),
+  };
+  return { matching, facets, filters, allCounts };
 }

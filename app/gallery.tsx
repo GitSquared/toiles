@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ALL_SOURCES, filterHref, paintingHref } from "../lib/gallery-filter";
+import { filterHref, galleryParams, paintingHref } from "../lib/gallery-filter";
 import { GALLERY_PAGE_SIZE, type GalleryPage } from "../lib/gallery-page";
 import type { Painting } from "../lib/paintings";
 import { GallerySkeleton } from "./gallery-skeleton";
@@ -72,7 +72,7 @@ export function Gallery({
 }: { page: GalleryPage<Painting>; identity: string; selectedPainting?: Painting }) {
   const router = useRouter();
   const pathname = usePathname();
-  const current = page.source;
+  const filters = page.filters;
   const [visible, setVisible] = useState(page.items);
   const [next, setNext] = useState(page.next);
   const [loading, setLoading] = useState(false);
@@ -90,7 +90,8 @@ export function Gallery({
     request.current = controller;
     setLoading(true);
     setError(null);
-    const query = new URLSearchParams({ after: next, source: current });
+    const query = galleryParams(filters);
+    query.set("after", next);
     try {
       const response = await fetch(`/api/gallery?${query}`, { signal: controller.signal, cache: "no-store" });
       if (response.status === 409) {
@@ -114,7 +115,7 @@ export function Gallery({
         setLoading(false);
       }
     }
-  }, [current, next, selected, visible]);
+  }, [filters, next, selected, visible]);
 
   useEffect(() => {
     if (selectedPainting || !previousGrid) return;
@@ -175,14 +176,14 @@ export function Gallery({
       router.back();
       return;
     }
-    if (pathname.startsWith("/paintings/")) router.replace(filterHref(current));
+    if (pathname.startsWith("/paintings/")) router.replace(filterHref(filters));
   }
 
   const source = selected ? sourceLink(selected.sourceUrl) : undefined;
 
   return (
     <>
-      <SourceFilterBar facets={page.facets} current={current} total={page.allTotal} />
+      <SourceFilterBar facets={page.facets} filters={filters} allCounts={page.allCounts} />
 
       {visible.length > 0 ? (
         <ul className="grid" aria-busy={loading}>
@@ -190,7 +191,7 @@ export function Gallery({
             <li key={painting.id}>
               <Link
                 className="painting"
-                href={paintingHref(painting.id, current)}
+                href={paintingHref(painting.id, filters)}
                 id={`painting-link-${painting.id}`}
                 aria-haspopup="dialog"
                 prefetch={false}
@@ -215,8 +216,8 @@ export function Gallery({
         </ul>
       ) : (
         <div className="empty">
-          <p className="empty-title">No paintings from this source yet.</p>
-          <p><Link href={filterHref(ALL_SOURCES)}>Show all sources</Link></p>
+          <p className="empty-title">No paintings match these filters.</p>
+          <p><Link href="/">Show all paintings</Link></p>
         </div>
       )}
 
@@ -225,7 +226,7 @@ export function Gallery({
         <div className="gallery-more" ref={sentinel}>
           {error && <p role="status">{error === "reload" ? "The collection changed." : "Could not load more paintings."}</p>}
           {error === "reload" ? (
-            <a href={filterHref(current)}>Reload collection</a>
+            <a href={filterHref(filters)}>Reload collection</a>
           ) : (
             <button type="button" aria-disabled={loading} onClick={() => void loadMore(true)}>
               {loading ? "Loading paintings…" : error ? "Try again" : "Load more paintings"}

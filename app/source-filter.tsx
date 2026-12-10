@@ -1,10 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
-  ALL_SOURCES,
+  DEFAULT_FILTERS,
   filterHref,
+  hasGalleryFilters,
+  type GalleryFacets,
+  type GalleryFilters,
   type SourceFacet,
 } from "../lib/gallery-filter";
 import { museumMark, museumInitials } from "../lib/museum-marks";
@@ -35,39 +39,84 @@ function MuseumMark({ sourceId, name }: { sourceId: string; name: string }) {
   );
 }
 
-export function SourceFilterBar({
-  facets, current, total,
-}: { facets: SourceFacet[]; current: string; total: number }) {
-  if (facets.length === 0) return null;
+function FacetSelect({ label, dimension, choices, current, total }: {
+  label: string;
+  dimension: "painter" | "period";
+  choices: SourceFacet[];
+  current: string;
+  total: number;
+}) {
+  return (
+    <label className="facet-select">
+      <span>{label}</span>
+      <select name={dimension} defaultValue={current}>
+        <option value="all">{`All ${label.toLowerCase()}s (${total})`}</option>
+        {choices.map(({ id, name, count }) => (
+          <option key={id} value={id} disabled={count === 0 && id !== current}>{name} ({count})</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function SourceFilterBar({ facets, filters, allCounts }: {
+  facets: GalleryFacets;
+  filters: GalleryFilters;
+  allCounts: Record<keyof GalleryFilters, number>;
+}) {
+  const router = useRouter();
+  if (facets.source.length === 0) return null;
 
   return (
-    <nav className="filters" aria-label="Filter paintings by museum">
-      <ul>
-        <li>
-          <Link
-            className="filter"
-            href={filterHref(ALL_SOURCES)}
-            aria-current={current === ALL_SOURCES ? "true" : undefined}
-          >
-            <span className="museum-mark" aria-hidden="true">✦</span>
-            <span className="filter-name">All sources</span>
-            <span className="filter-count">{total}</span>
-          </Link>
-        </li>
-        {facets.map((facet) => (
-          <li key={facet.id}>
+    <nav className="filters" aria-label="Filter paintings">
+      <div className="gallery-facet">
+        <p className="facet-label" id="gallery-facet-label">Gallery</p>
+        <ul aria-labelledby="gallery-facet-label">
+          <li>
             <Link
               className="filter"
-              href={filterHref(facet.id)}
-              aria-current={current === facet.id ? "true" : undefined}
+              href={filterHref({ ...filters, source: DEFAULT_FILTERS.source })}
+              aria-current={filters.source === DEFAULT_FILTERS.source ? "true" : undefined}
+              prefetch={false}
             >
-              <MuseumMark sourceId={facet.id} name={facet.name} />
-              <span className="filter-name">{facet.name}</span>
-              <span className="filter-count">{facet.count}</span>
+              <span className="museum-mark" aria-hidden="true">✦</span>
+              <span className="filter-name">All galleries</span>
+              <span className="filter-count">{allCounts.source}</span>
             </Link>
           </li>
-        ))}
-      </ul>
+          {facets.source.map((facet) => {
+            const current = filters.source === facet.id;
+            const body = (
+              <>
+                <MuseumMark sourceId={facet.id} name={facet.name} />
+                <span className="filter-name">{facet.name}</span>
+                <span className="filter-count">{facet.count}</span>
+              </>
+            );
+            return (
+              <li key={facet.id}>
+                {facet.count === 0 && !current ? (
+                  <span className="filter" aria-disabled="true">{body}</span>
+                ) : (
+                  <Link className="filter" href={filterHref({ ...filters, source: facet.id })}
+                    aria-current={current ? "true" : undefined} prefetch={false}>{body}</Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <form className="facet-form" action="/" method="get" aria-label="Painter and period" onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        router.push(filterHref({ ...filters, painter: String(data.get("painter") ?? "all"), period: String(data.get("period") ?? "all") }));
+      }}>
+        {filters.source !== "all" && <input type="hidden" name="source" value={filters.source} />}
+        <FacetSelect label="Painter" dimension="painter" choices={facets.painter} current={filters.painter} total={allCounts.painter} />
+        <FacetSelect label="Period" dimension="period" choices={facets.period} current={filters.period} total={allCounts.period} />
+        <button className="filter facet-apply" type="submit">Apply filters</button>
+        {hasGalleryFilters(filters) && <Link className="facet-clear" href="/" prefetch={false}>Clear filters</Link>}
+      </form>
     </nav>
   );
 }

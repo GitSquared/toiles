@@ -369,3 +369,56 @@ button { font: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .gallery-skeleton { animation: none; }
 }
+
+.facet-label, .facet-select > span {
+  display: block;
+  margin: 0 0 .45rem;
+  color: var(--muted);
+  font-size: .73rem;
+  font-weight: 650;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.filter[aria-disabled="true"] { opacity: .42; }
+.filter[aria-disabled="true"]:hover { border-color: var(--rule); }
+
+.facet-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  align-items: end;
+  margin-top: 1.15rem;
+}
+.facet-select { display: block; min-width: 0; width: min(100%, 16rem); }
+.facet-select select {
+  font: inherit;
+  font-size: .85rem;
+  color: var(--ink);
+  background: var(--paper);
+  min-height: 2.45rem;
+  width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: .4rem;
+  padding-inline: .55rem;
+}
+.facet-select select:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.facet-apply {
+  min-height: 2.45rem;
+  padding-inline: .8rem;
+  border-radius: .4rem;
+  background: var(--ink);
+  color: var(--paper);
+  cursor: pointer;
+}
+.facet-clear {
+  color: var(--accent);
+  font-size: .83rem;
+  text-underline-offset: .2em;
+  align-self: end;
+  padding-block: .65rem;
+}
+
+@media (max-width: 34rem) {
+  .facet-select { flex: 1 1 9rem; }
+}
