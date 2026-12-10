@@ -2,25 +2,14 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { filterHref, galleryParams, paintingHref } from "../lib/gallery-filter";
 import { GALLERY_PAGE_SIZE, type GalleryPage } from "../lib/gallery-page";
 import { blurPlaceholder } from "../lib/painting-blurhash";
 import type { Painting } from "../lib/paintings";
 import { GallerySkeleton } from "./gallery-skeleton";
 import { SourceFilterBar } from "./source-filter";
-
-// Keep one in-tab snapshot for the grid entry immediately behind a painting.
-// Don't persist it across reloads or reuse it for a changed catalog.
-type GridReturn = {
-  identity: string;
-  paintingId: string;
-  items: Painting[];
-  next: string | null;
-  scrollY: number;
-};
-let previousGrid: GridReturn | null = null;
 
 function sourceLink(url: string): string | undefined {
   try {
@@ -79,8 +68,6 @@ function PaintingPreview({ painting, position }: { painting: Painting; position:
 export function Gallery({
   page, identity, selectedPainting,
 }: { page: GalleryPage<Painting>; identity: string; selectedPainting?: Painting }) {
-  const router = useRouter();
-  const pathname = usePathname();
   const filters = page.filters;
   const [visible, setVisible] = useState(page.items);
   const [next, setNext] = useState(page.next);
@@ -90,9 +77,77 @@ export function Gallery({
   const request = useRef<AbortController | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const manualFocus = useRef<string | null>(null);
-  const returnScroll = useRef<number | null>(null);
-  const openedFromGrid = useRef(previousGrid?.paintingId === selectedPainting?.id && previousGrid?.identity === identity);
   const [selected, setSelected] = useState<Painting | null>(selectedPainting ?? null);
+  const selection = useRef(selected);
+  const openedFromGrid = useRef(false);
+  const gridHref = useRef(filterHref(filters));
+  const dialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const activeMorph = useRef<ViewTransition | null>(null);
+  const [morphId, setMorphId] = useState<string | null>(null);
+
+  const showPainting = useCallback((painting: Painting | null, updateUrl?: () => void) => {
+    const previous = selection.current;
+    if (previous?.id === painting?.id) return;
+    selection.current = painting;
+    const id = painting?.id ?? previous?.id;
+    const frame = id && document.getElementById(`painting-frame-${id}`);
+    const bounds = frame ? frame.getBoundingClientRect() : null;
+    const onScreen = bounds && bounds.bottom > 0 && bounds.top < window.innerHeight;
+    const motion = onScreen && typeof document.startViewTransition === "function"
+      && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    activeMorph.current?.skipTransition();
+    activeMorph.current = null;
+    function update() {
+      // A newer history gesture can supersede an update before its capture.
+      if (selection.current !== painting) return;
+      updateUrl?.();
+      document.title = painting ? `${painting.title} — Toiles` : "Toiles";
+      flushSync(() => setSelected(painting));
+      if (!painting && id) {
+        document.getElementById(`painting-link-${id}`)?.focus({ preventScroll: true });
+      }
+    }
+    if (!motion || !id) {
+      flushSync(() => setMorphId(null));
+      update();
+      return;
+    }
+
+    // Only the visible endpoint gets the name. The grid remains mounted under
+    // the dialog, so naming both would cause the browser to skip the animation.
+    flushSync(() => setMorphId(id));
+    const transition = document.startViewTransition(update);
+    activeMorph.current = transition;
+    // Interrupted transitions may reject ready; the underlying UI still updates.
+    void transition.ready.catch(() => {});
+    function finish() {
+      if (activeMorph.current !== transition) return;
+      activeMorph.current = null;
+      setMorphId(null);
+    }
+    void transition.finished.then(finish, finish);
+  }, []);
+
+  useEffect(() => {
+    function restore(event: PopStateEvent) {
+      const current = window.location.pathname + window.location.search;
+      const marker = event.state?.toilesGallery;
+      if (marker?.identity === identity) {
+        const painting = visible.find(({ id }) => id === marker.paintingId);
+        if (!painting || current !== paintingHref(painting.id, filters)) return;
+        openedFromGrid.current = true;
+        showPainting(painting);
+      } else if (current === gridHref.current) {
+        openedFromGrid.current = false;
+        showPainting(null);
+      }
+    }
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [filters, identity, showPainting, visible]);
+
   const loadMore = useCallback(async (manual: boolean) => {
     if (!next || request.current || selected) return;
     const controller = new AbortController();
@@ -126,17 +181,6 @@ export function Gallery({
     }
   }, [filters, next, selected, visible]);
 
-  useEffect(() => {
-    if (selectedPainting || !previousGrid) return;
-    const saved = previousGrid;
-    previousGrid = null;
-    if (saved.identity !== identity) return;
-    manualFocus.current = saved.paintingId;
-    returnScroll.current = saved.scrollY;
-    setVisible([...saved.items]);
-    setNext(saved.next);
-  }, [identity, selectedPainting]);
-
   useEffect(() => () => {
     request.current?.abort();
     request.current = null;
@@ -155,37 +199,32 @@ export function Gallery({
     if (!manualFocus.current) return;
     const link = document.getElementById(`painting-link-${manualFocus.current}`);
     if (link) {
-      link.focus({ preventScroll: returnScroll.current !== null });
-      if (returnScroll.current !== null) {
-        window.scrollTo({ top: returnScroll.current, behavior: "instant" });
-        returnScroll.current = null;
-      }
+      link.focus();
       manualFocus.current = null;
     }
   }, [visible]);
 
-  const dialog = useRef<HTMLDialogElement>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     const viewer = dialog.current;
-    if (!selected || !viewer) return;
+    if (!viewer) return;
+    if (!selected) {
+      if (viewer.open) viewer.close();
+      return;
+    }
     if (!viewer.open) viewer.showModal();
-    closeButton.current?.focus();
+    closeButton.current?.focus({ preventScroll: true });
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = previousOverflow; };
   }, [selected]);
 
+  // Keep the canonical href for reloads/new tabs, but keep this gallery
+  // mounted on same-wall navigation so an open viewer never resets the wall.
   function handleClose() {
-    setSelected(null);
-    if (openedFromGrid.current) {
-      openedFromGrid.current = false;
-      router.back();
-      return;
-    }
-    if (pathname.startsWith("/paintings/")) router.replace(filterHref(filters));
+    if (!selection.current) return;
+    if (openedFromGrid.current) window.history.back();
+    else showPainting(null, () => window.history.replaceState(null, "", gridHref.current));
   }
 
   const source = selected ? sourceLink(selected.sourceUrl) : undefined;
@@ -204,11 +243,24 @@ export function Gallery({
                 id={`painting-link-${painting.id}`}
                 aria-haspopup="dialog"
                 prefetch={false}
-                onNavigate={() => {
-                  previousGrid = { identity, paintingId: painting.id, items: visible, next, scrollY: window.scrollY };
+                onNavigate={(event) => {
+                  event.preventDefault();
+                  gridHref.current = window.location.pathname + window.location.search;
+                  showPainting(painting, () => {
+                    window.history.pushState(
+                      { toilesGallery: { identity, paintingId: painting.id } },
+                      "",
+                      paintingHref(painting.id, filters),
+                    );
+                    openedFromGrid.current = true;
+                  });
                 }}
               >
-                <span className="painting-frame">
+                <span
+                  className="painting-frame"
+                  id={`painting-frame-${painting.id}`}
+                  data-morph={!selected && morphId === painting.id ? true : undefined}
+                >
                   <PaintingPreview key={painting.imageUrl} painting={painting} position={index} />
                   <span className="zoom-indicator" aria-hidden="true">↗</span>
                 </span>
@@ -244,12 +296,15 @@ export function Gallery({
         </div>
       )}
 
-      <dialog ref={dialog} className="viewer" onClose={handleClose} aria-labelledby="painting-title">
+      <dialog ref={dialog} className="viewer" aria-labelledby="painting-title" onCancel={(event) => {
+        event.preventDefault();
+        handleClose();
+      }}>
         {selected && (
           <div
             className="viewer-stage"
             onClick={(event) => {
-              if (event.target === event.currentTarget) dialog.current?.close();
+              if (event.target === event.currentTarget) handleClose();
             }}
           >
             <button
@@ -257,13 +312,20 @@ export function Gallery({
               className="close"
               type="button"
               aria-label="Close painting"
-              onClick={() => dialog.current?.close()}
+              onClick={handleClose}
             >
-              <span aria-hidden="true">×</span>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
             </button>
 
             <figure className="viewer-figure">
-              <div className="viewer-image">
+              <div
+                className="viewer-image"
+                data-morph={morphId === selected.id || undefined}
+                style={{ "--viewer-ratio": selected.width && selected.height
+                  ? selected.width / selected.height : 4 / 3 } as CSSProperties}
+              >
                 <ArtworkImage key={selected.imageUrl} src={selected.imageUrl} painting={selected} priority />
               </div>
               <figcaption className="viewer-caption">
