@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ALL_SOURCES, filterHref, paintingHref } from "../lib/gallery-filter";
@@ -39,6 +40,30 @@ function ArtworkImage({ src, priority = false }: { src: string; priority?: boole
     // Avoid having the Next.js optimizer fetch arbitrary catalog hosts.
     // eslint-disable-next-line @next/next/no-img-element
     <img src={src} alt="" decoding="async" loading={priority ? "eager" : "lazy"} onError={() => setUnavailable(true)} />
+  );
+}
+
+// Match the gallery frame widths: one column on phones, two up to 55rem,
+// then three inside the capped shell. The frame reserves 4:3 before loading.
+const PREVIEW_SIZES = "(max-width: 34rem) calc(100vw - 2rem), (max-width: 55rem) calc((100vw - 4.52rem) / 2), (min-width: 91rem) 27.2rem, calc((100vw - 9.6rem) / 3)";
+
+function PaintingPreview({ painting, position }: { painting: Painting; position: number }) {
+  const [optimizedFailed, setOptimizedFailed] = useState(false);
+  const localOriginal = `/api/art/${painting.id}`;
+  if (optimizedFailed || painting.imageUrl !== localOriginal) {
+    return <ArtworkImage src={painting.thumbnailUrl || painting.imageUrl} priority={position < 3} />;
+  }
+  return (
+    <Image
+      src={localOriginal}
+      alt=""
+      fill
+      sizes={PREVIEW_SIZES}
+      quality={75}
+      loading={position < 3 ? "eager" : "lazy"}
+      fetchPriority={position === 0 ? "high" : undefined}
+      onError={() => setOptimizedFailed(true)}
+    />
   );
 }
 
@@ -174,7 +199,7 @@ export function Gallery({
                 }}
               >
                 <span className="painting-frame">
-                  <ArtworkImage src={painting.thumbnailUrl || painting.imageUrl} priority={index < 3} />
+                  <PaintingPreview key={painting.imageUrl} painting={painting} position={index} />
                   <span className="zoom-indicator" aria-hidden="true">↗</span>
                 </span>
                 <span className="painting-info">
