@@ -223,3 +223,25 @@ test("the curator comparison runs both models on one fixed shortlist", async () 
   assert.deepEqual(models, ["google/gemini-3.1-flash-lite", "google/gemini-2.5-flash-lite"]);
   assert.deepEqual(results.map((result) => result.model), models);
 });
+
+test("fallback does not promote urban waterfront titles to natural landscapes", () => {
+  const title = "Copenhagen Harbor by Moonlight";
+  const harbor = candidate("met-439343", { title, subject: classifySubject(title) });
+  assert.equal(qualifiesDeterministically(harbor), false);
+  assert.equal(eligibleForModel(harbor), true);
+  assert.equal(qualifiesDeterministically(candidate("cma-194", { title: "Rocky coast at dusk" })), true);
+});
+
+test("curator never judges a candidate from the title alone", async () => {
+  let ranked: string[] = [];
+  const visible = candidate("cma-901");
+  const unavailable = candidate("cma-902", { subject: "unknown" });
+  await curate([visible, unavailable], 2, {
+    loadThumbnail: async item => item.id === visible.id ? loader()(item) : null,
+    rank: async ({ shortlist, model }) => {
+      ranked = shortlist.map(item => item.id);
+      return { ids: ranked, usage: { model, calls: 1, images: 1, inputTokens: 0, outputTokens: 0 } };
+    },
+  });
+  assert.deepEqual(ranked, [visible.id]);
+});
