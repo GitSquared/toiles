@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Catalog } from "./catalog";
 import type { Candidate } from "./paintings";
-import { buildPaintingProposal, isUtcDay } from "./proposals";
+import { buildPaintingProposal, CruiseRankingError, isUtcDay } from "./proposals";
 
 const day = "2026-12-10";
 const usage = { model: null, calls: 0, images: 0, inputTokens: 0, outputTokens: 0 };
@@ -112,7 +112,7 @@ test("scheduled discovery switches from launch to cruise at exactly 100 visible"
   const launch = await buildPaintingProposal(day, readers(catalog(99), 1), "auto");
   assert.equal(launch.candidates.length, 1);
   assert.equal("mode" in launch, false);
-  const cruise = await buildPaintingProposal(day, readers(catalog(100), 15), "auto");
+  const cruise = await buildPaintingProposal(day, readers(catalog(100), 2), "auto");
   assert.equal(cruise.mode, "cruise");
   assert.equal(cruise.candidates.length, 1);
   const weeklyUsed = await buildPaintingProposal(day,
@@ -120,4 +120,52 @@ test("scheduled discovery switches from launch to cruise at exactly 100 visible"
   assert.equal(weeklyUsed.usage, null);
   const premature = await buildPaintingProposal(day, readers(catalog(99), 0), "cruise");
   assert.equal(premature.usage, null);
+});
+
+test("cruise reviews at most 30 distinct candidates from two balanced calls", async () => {
+  const available = Array.from({ length: 60 }, (_, i) => {
+    const candidate = art(i + 201);
+    return i % 2 ? { ...candidate, id: `met-${i + 201}` } : candidate;
+  });
+  const seen = new Set<string>();
+  let calls = 0;
+  let collections = 0;
+  const result = await buildPaintingProposal(day, {
+    readCatalog: async () => ({ catalog: catalog(100) }),
+    collect: async () => { collections++; return [available[0], ...available]; },
+    curate: async (pool, count) => {
+      calls++;
+      assert.equal(count, 15);
+      assert.equal(pool.length, 15);
+      assert.equal(new Set(pool.map(({ id }) => id.split("-")[0])).size, 2);
+      for (const { id } of pool) {
+        assert.equal(seen.has(id), false);
+        seen.add(id);
+      }
+      return { selected: pool, usage: { ...usage, calls: 1, images: pool.length, inputTokens: 10 } };
+    },
+  }, "cruise");
+  assert.equal(collections, 1);
+  assert.equal(calls, 2);
+  assert.equal(result.candidates.length, 30);
+  assert.equal(result.usage?.images, 30);
+  assert.equal(result.usage?.inputTokens, 20);
+  assert.equal(result.usage?.calls, 2);
+});
+
+test("a failed cruise call discards the whole read-only proposal, with no rescue ranking", async () => {
+  const snapshot = catalog(100);
+  const before = JSON.stringify(snapshot);
+  const error = new Error("Gateway rank failed");
+  let calls = 0;
+  await assert.rejects(buildPaintingProposal(day, {
+    readCatalog: async () => ({ catalog: snapshot }),
+    collect: async () => Array.from({ length: 30 }, (_, i) => art(i + 201)),
+    curate: async (pool) => {
+      if (++calls === 2) throw error;
+      return { selected: pool, usage };
+    },
+  }, "cruise"), (failure) => failure instanceof CruiseRankingError && failure.cause === error);
+  assert.equal(calls, 2);
+  assert.equal(JSON.stringify(snapshot), before);
 });

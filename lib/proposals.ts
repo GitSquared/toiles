@@ -1,5 +1,5 @@
 import { readStoredCatalog } from "./catalog";
-import { curate } from "./curate";
+import { curate, modelCandidates, type CurationResult } from "./curate";
 import { isEditoriallyExcluded, visiblePaintings } from "./editorial";
 import { MAX_BATCH, type Candidate } from "./paintings";
 import { batchRemaining, CATCH_UP_TARGET, lastPublicationWeek, weekOf } from "./schedule";
@@ -7,6 +7,38 @@ import { collectCandidates } from "./sources";
 
 export const REVIEW_COLLECTION_TARGET = CATCH_UP_TARGET;
 export type ProposalMode = "launch" | "auto" | "cruise";
+const CRUISE_SHORTLISTS = 2;
+
+export class CruiseRankingError extends Error {
+  constructor(cause: unknown) {
+    super("A cruise shortlist failed curator ranking", { cause });
+  }
+}
+
+async function rankCruise(eligible: Candidate[], rank: typeof curate): Promise<CurationResult[]> {
+  const pools: Candidate[][] = [];
+  let remaining = eligible;
+  for (let i = 0; i < CRUISE_SHORTLISTS && remaining.length; i++) {
+    // Remove every inspected ID, not just picks. The strict model's rejected
+    // work doesn't get another chance, and each shortlist rotates museums.
+    const pool = modelCandidates(remaining);
+    pools.push(pool);
+    const used = new Set(pool.map(({ id }) => id));
+    remaining = remaining.filter(({ id }) => !used.has(id));
+  }
+  try {
+    return await Promise.all(pools.map(async (pool) => {
+      const result = await rank(pool, Math.min(MAX_BATCH, pool.length));
+      const ids = new Set(pool.map(({ id }) => id));
+      if (result.selected.some(({ id }) => !ids.has(id))) {
+        throw new Error("Cruise selection is outside its shortlist");
+      }
+      return result;
+    }));
+  } catch (error) {
+    throw new CruiseRankingError(error);
+  }
+}
 
 export function isUtcDay(day: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
@@ -46,12 +78,24 @@ export async function buildPaintingProposal(
   );
   if (!eligible.size) return { day, visibleCount, atTarget: false, ...resultMode, candidates: [], usage: null };
 
-  const { selected, usage } = await readers.curate([...eligible.values()], count);
+  const input = [...eligible.values()];
+  const ranked = cruise
+    ? await rankCruise(input, readers.curate)
+    : [await readers.curate(input, count)];
+  const usage = ranked.reduce((total, batch) => ({
+    model: total.model ?? batch.usage.model,
+    calls: total.calls + batch.usage.calls,
+    images: total.images + batch.usage.images,
+    inputTokens: total.inputTokens + batch.usage.inputTokens,
+    outputTokens: total.outputTokens + batch.usage.outputTokens,
+  }), { model: null as string | null, calls: 0, images: 0, inputTokens: 0, outputTokens: 0 });
+  const selected = ranked.flatMap((batch) => batch.selected);
+  const reviewLimit = cruise ? CRUISE_SHORTLISTS * MAX_BATCH : count;
   const shortlist = new Map<string, Candidate>();
   for (const { id, palette } of selected) {
     const source = eligible.get(id);
     if (source && !shortlist.has(id)) shortlist.set(id, { ...source, palette });
-    if (shortlist.size >= count) break;
+    if (shortlist.size >= reviewLimit) break;
   }
   return {
     day,
