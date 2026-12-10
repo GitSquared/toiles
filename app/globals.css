@@ -122,13 +122,16 @@ button { font: inherit; }
   overflow: hidden;
   border-radius: 50%;
   background: #e6e1d5;
-  color: var(--muted);
+  color: #4b463d;
   font-size: .62rem;
   font-weight: 700;
   letter-spacing: .02em;
   place-items: center;
 }
+.museum-mark > * { grid-area: 1 / 1; }
 .museum-mark img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.museum-mark .museum-icon-loading { opacity: 0; }
+.museum-monogram { font-size: .53rem; letter-spacing: -.025em; }
 .filter[aria-current="true"] .museum-mark { background: rgba(245, 242, 234, .18); color: var(--paper); }
 .filter-count { color: var(--muted); font-variant-numeric: tabular-nums; }
 .filter[aria-current="true"] .filter-count { color: inherit; opacity: .72; }

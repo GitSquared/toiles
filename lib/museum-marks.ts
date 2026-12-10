@@ -1,26 +1,30 @@
-// Museum marks are the small round badges that identify where a painting comes
-// from. A mark is only ever an icon the museum itself publishes, listed by hand
-// below with where it came from; nothing is guessed from a host or fetched from
-// a generated favicon URL. A source with no verified icon falls back to its
-// initials, which also covers a slow or offline connection and an image error.
+import type { SourceId } from "./sources/source";
+
+// Locally stored thumbnails of site icons officially published by each museum.
+// These identify the source; they are not artwork or an endorsement.
 export interface MuseumMark {
-  /** A verified official icon published by the museum itself, if one exists. */
-  readonly iconUrl?: string;
+  readonly iconPath?: `/museum-marks/${SourceId}.png`;
+  readonly monogram?: string;
 }
 
-export const MUSEUM_MARKS: Record<string, MuseumMark> = {
-  cma: {
-    // The Cleveland Museum of Art's own apple-touch-icon, from the
-    // <link rel="apple-touch-icon"> it serves on clevelandart.org.
-    iconUrl: "https://www.clevelandart.org/images/apple-touch-icon-180x180.png",
-  },
-  nga: {
-    // The museum asks not to reuse its logo; use a neutral initial badge.
-  },
-  met: {
-    // The Met publishes no usable site icon, so its mark uses initials.
-  },
-};
+export const MUSEUM_MARKS = {
+  cma: { iconPath: "/museum-marks/cma.png" },
+  rijks: { iconPath: "/museum-marks/rijks.png" },
+  staedel: { iconPath: "/museum-marks/staedel.png" },
+  wellcome: { iconPath: "/museum-marks/wellcome.png" },
+  nms: { iconPath: "/museum-marks/nms.png" },
+  // These are plain editorial labels, not reproductions of museum logos.
+  nga: { monogram: "NGA" },
+  met: { monogram: "MET" },
+  petitpalais: { monogram: "PP" },
+  saam: { monogram: "SAAM" },
+  smk: { monogram: "SMK" },
+  ycba: { monogram: "YCBA" },
+} as const satisfies Record<SourceId, MuseumMark>;
+
+export function museumMark(sourceId: string): MuseumMark | undefined {
+  return Object.hasOwn(MUSEUM_MARKS, sourceId) ? MUSEUM_MARKS[sourceId as SourceId] : undefined;
+}
 
 // Small words that would make every mark read the same; single letters (as in
 // "Musée d'Orsay") are dropped the same way.
