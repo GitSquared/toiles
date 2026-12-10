@@ -7,10 +7,13 @@ import { isEditoriallyExcluded } from "../lib/editorial";
 import { prepareThumbnail } from "../lib/palette";
 import { resolveReviewedSeed, type ApprovedImages } from "../lib/reviewed-seed";
 import { type Candidate, type Metadata } from "../lib/paintings";
+import { curateWeekly } from "../lib/proposals";
 import { batchDecision, batchRemaining, confirmedFailed, publicationFor } from "../lib/schedule";
 import { collectCandidates, downloadPainting } from "../lib/sources";
 
 export interface CollectOptions {
+  /** The authenticated Sunday cron: strict visual curation without an operator seed. */
+  automatic?: boolean;
   /** A bounded list of source-qualified ids for an explicit one-off batch. */
   seed?: string[];
   /** Exact source image URLs the reviewer approved for each seed ID. */
@@ -60,6 +63,9 @@ async function prepareBatch(day: string, options: CollectOptions) {
   const cruise = options.cruise === true;
   const oneOff = seeded && !cruise;
   const catchUp = options.catchUp === true;
+  if (options.automatic && (seeded || cruise || catchUp)) {
+    throw new FatalError("Scheduled publishing cannot be combined with manual options");
+  }
   if (cruise && (!seeded || !options.approvedImages || options.seed!.some((id) => !options.approvedImages![id]))) {
     throw new FatalError("Weekly publication requires exact reviewed image URLs");
   }
@@ -97,7 +103,7 @@ async function prepareBatch(day: string, options: CollectOptions) {
   // that genuinely qualifies.
   let curation: CurationResult;
   try {
-    curation = await curate(source, remaining);
+    curation = await (options.automatic ? curateWeekly : curate)(source, remaining);
   } catch {
     try {
       await releaseUnfilledReservation(day, runId);

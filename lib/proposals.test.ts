@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Catalog } from "./catalog";
 import type { Candidate } from "./paintings";
-import { buildPaintingProposal, CruiseRankingError, isUtcDay } from "./proposals";
+import { buildPaintingProposal, CruiseRankingError, curateWeekly, isUtcDay } from "./proposals";
 
 const day = "2026-12-10";
 const usage = { model: null, calls: 0, images: 0, inputTokens: 0, outputTokens: 0 };
@@ -168,4 +168,29 @@ test("a failed cruise call discards the whole read-only proposal, with no rescue
   }, "cruise"), (failure) => failure instanceof CruiseRankingError && failure.cause === error);
   assert.equal(calls, 2);
   assert.equal(JSON.stringify(snapshot), before);
+});
+
+test("automatic weekly publishing caps two disjoint model pools at fifteen", async () => {
+  const pools: string[][] = [];
+  const result = await curateWeekly(Array.from({ length: 60 }, (_, i) => art(i + 100)), 100, async (pool) => {
+    pools.push(pool.map(({ id }) => id));
+    return { selected: pool.slice(0, 9), usage: { ...usage, calls: 1, images: pool.length } };
+  });
+  assert.equal(pools.length, 2);
+  assert.equal(new Set(pools.flat()).size, 30);
+  assert.equal(result.selected.length, 15);
+  assert.deepEqual(result.selected.slice(0, 4).map(({ id }) => id),
+    [pools[0][0], pools[1][0], pools[0][1], pools[1][1]]);
+  assert.equal(result.usage.calls, 2);
+});
+
+test("automatic weekly publishing does not pad and fails closed if either model call fails", async () => {
+  const input = Array.from({ length: 30 }, (_, i) => art(i + 100));
+  const short = await curateWeekly(input, 15, async (pool) => ({ selected: pool.slice(0, 1), usage }));
+  assert.equal(short.selected.length, 2);
+  let calls = 0;
+  await assert.rejects(curateWeekly(input, 15, async (pool) => {
+    if (++calls === 2) throw new Error("model down");
+    return { selected: pool, usage };
+  }), CruiseRankingError);
 });
