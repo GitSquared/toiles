@@ -10,7 +10,7 @@
 // the same id even after a re-collection.
 import type { Candidate } from "../paintings";
 
-export type SourceId = "cma" | "met" | "nga" | "rijks" | "staedel" | "wellcome" | "nms" | "petitpalais" | "saam";
+export type SourceId = "cma" | "met" | "nga" | "rijks" | "staedel" | "wellcome" | "nms" | "petitpalais" | "saam" | "smk";
 export const COMMONS_AGENT = "Toiles/0.1 (art catalog; https://github.com/GitSquared)";
 export const OPEN_LICENSES = ["CC0", "Public Domain Mark 1.0"] as const;
 export type OpenLicense = typeof OPEN_LICENSES[number];
@@ -197,6 +197,23 @@ export const SOURCES: Record<SourceId, SourceRules> = {
       return !!url && url.origin === "https://ids.si.edu"
         && url.pathname === "/ids/deliveryService" && !url.hash && !url.username && !url.password
         && /^\?id=SAAM-[A-Za-z0-9._-]{1,60}&max=1280$/.test(url.search);
+    },
+  },
+  smk: {
+    id: "smk",
+    sourceName: "SMK – National Gallery of Denmark",
+    licenses: ["CC0"],
+    sourcePage: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://open.smk.dk"
+        && /^\/artwork\/image\/KMS[1-9][0-9]{0,6}$/.test(url.pathname) && plain(url);
+    },
+    imageUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://thumb.wikimedia.org"
+        && !/%(?:2f|5c)/i.test(url.pathname)
+        && /^\/wikipedia\/commons\/thumb\/[a-f0-9]\/[a-f0-9]{2}\/([A-Za-z0-9_.%()-]+%2C_KMS[1-9][0-9]{0,6}%2C_Statens_Museum_for_Kunst\.jpg)\/1280px-\1$/.test(url.pathname)
+        && plain(url);
     },
   },
 };

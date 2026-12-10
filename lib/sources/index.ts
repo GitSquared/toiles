@@ -5,6 +5,7 @@ import { nga } from "./nga";
 import { rijks } from "./rijks";
 import { staedel } from "./staedel";
 import { wellcome } from "./wellcome";
+import { smk } from "./smk";
 import { saam } from "./saam";
 import { petitPalais } from "./petit-palais";
 import { nationalmuseum } from "./nationalmuseum";
@@ -12,7 +13,7 @@ import { COMMONS_AGENT, SOURCES, readLimited, sourceForId, sourceImageAllowed, t
 
 export { SOURCES, sourceForId, sourceImageAllowed, type SourceAdapter, type SourceId } from "./source";
 
-export const ADAPTERS: readonly SourceAdapter[] = [cleveland, met, nga, rijks, staedel, wellcome, nationalmuseum, petitPalais, saam];
+export const ADAPTERS: readonly SourceAdapter[] = [cleveland, met, nga, rijks, staedel, wellcome, nationalmuseum, petitPalais, saam, smk];
 
 export function adapterForId(id: string): SourceAdapter | null {
   const rules = sourceForId(id);
@@ -52,7 +53,7 @@ export async function downloadPainting(url: string) {
   if (!sourceImageAllowed(url)) throw new Error("Unapproved museum image origin");
   const response = await fetch(url, {
     signal: AbortSignal.timeout(12_000), redirect: "error",
-    ...((SOURCES.nms.imageUrl(url) || SOURCES.petitpalais.imageUrl(url)) ? { headers: { "User-Agent": COMMONS_AGENT } } : {}),
+    ...((SOURCES.nms.imageUrl(url) || SOURCES.petitpalais.imageUrl(url) || SOURCES.smk.imageUrl(url)) ? { headers: { "User-Agent": COMMONS_AGENT } } : {}),
   });
   if (response.headers.get("content-type")?.split(";", 1)[0].trim() !== "image/jpeg") {
     throw new Error("Source asset was not a JPEG");

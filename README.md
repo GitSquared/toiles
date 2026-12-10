@@ -127,3 +127,13 @@ prefix into a scratch directory, then run
 photos are not bundled. The adapter uses the institution’s
 [documented bounded IDS image delivery](https://sirismm.si.edu/siris/ImageDisplay.htm),
 which needs no credentials.
+
+### SMK – National Gallery of Denmark
+
+The shortlist is based on the [museum’s official Wikimedia Denmark partnership](https://commons.wikimedia.org/wiki/Commons:SMK_-_Statens_Museum_for_Kunst).
+Each candidate is a reviewed landscape painting and revalidates the
+partnership upload's exact accession, original SHA-1, uploader record and
+file-specific CC0 contribution marker before Toiles uses its 1280-pixel JPEG.
+The underlying artwork's separate public-domain status is not a substitute
+for the image's CC0 marker. Attribution and artwork links point to SMK itself.
+No account, SMK API, or bundled images are used.
