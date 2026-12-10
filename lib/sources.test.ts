@@ -81,7 +81,7 @@ test("a source-qualified id is stable and maps to its adapter", () => {
   assert.equal(paintingId("met", 436535), "met-436535");
   assert.equal(sourceForId("cma-171296")?.sourceName, "The Cleveland Museum of Art");
   assert.equal(sourceForId("met-436535")?.sourceName, "The Metropolitan Museum of Art");
-  assert.equal(sourceForId("nga-1"), null);
+  assert.equal(sourceForId("unknown-1"), null);
 });
 
 test("discovery is bounded, deduplicated and merges the configured sources", async (t) => {
@@ -101,7 +101,8 @@ test("discovery is bounded, deduplicated and merges the configured sources", asy
     throw new Error(`Unexpected source request: ${url.href}`);
   });
   const found = (await collectCandidates("2026-12-09")).map((art) => art.id).sort();
-  assert.deepEqual(found, ["cma-171296", "met-436535"]);
+  assert.deepEqual(found.filter((id) => !id.startsWith("nga-")), ["cma-171296", "met-436535"]);
+  assert.ok(found.filter((id) => id.startsWith("nga-")).length > 0);
 });
 
 test("a one-off seed resolves a single work by its source-qualified id", async (t) => {

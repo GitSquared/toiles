@@ -10,7 +10,7 @@
 // the same id even after a re-collection.
 import type { Candidate } from "../paintings";
 
-export type SourceId = "cma" | "met";
+export type SourceId = "cma" | "met" | "nga";
 
 export interface SourceRules {
   readonly id: SourceId;
@@ -46,8 +46,7 @@ function plain(url: URL) {
   return !url.search && !url.hash && !url.username && !url.password;
 }
 
-// Only documented open-access programs. Cleveland's Open Access API and The
-// Met's Open Access program both release applicable images under CC0.
+// Only documented open-access programs which release applicable images under CC0.
 export const SOURCES: Record<SourceId, SourceRules> = {
   cma: {
     id: "cma",
@@ -77,6 +76,23 @@ export const SOURCES: Record<SourceId, SourceRules> = {
       const url = parse(value);
       return !!url && url.origin === "https://images.metmuseum.org"
         && /^\/CRDImages\/[\w./-]+\.jpg$/.test(url.pathname) && plain(url);
+    },
+  },
+  nga: {
+    id: "nga",
+    sourceName: "National Gallery of Art (Washington)",
+    license: "CC0",
+    sourcePage: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://www.nga.gov"
+        && /^\/content\/ngaweb\/Collection\/art-object-page\.[1-9][0-9]{0,11}\.html$/.test(url.pathname)
+        && plain(url);
+    },
+    imageUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://api.nga.gov"
+        && /^\/iiif\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/full\/1200,\/0\/default\.jpg$/.test(url.pathname)
+        && plain(url);
     },
   },
 };

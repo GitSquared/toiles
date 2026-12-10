@@ -50,7 +50,7 @@ test("a work's source name, link and image must agree with its id", () => {
   };
   assert.equal(metadataSchema.safeParse(met).success, true);
   assert.equal(metadataSchema.safeParse({ ...met, sourceUrl: "https://www.metmuseum.org/art/collection/search/x" }).success, false);
-  assert.equal(metadataSchema.safeParse({ ...cleveland, id: "nga-1" }).success, false);
+  assert.equal(metadataSchema.safeParse({ ...cleveland, id: "unknown-1" }).success, false);
 });
 
 test("a candidate's image must come from its own source, and palette is an image-derived label", () => {

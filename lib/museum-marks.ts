@@ -14,6 +14,9 @@ export const MUSEUM_MARKS: Record<string, MuseumMark> = {
     // <link rel="apple-touch-icon"> it serves on clevelandart.org.
     iconUrl: "https://www.clevelandart.org/images/apple-touch-icon-180x180.png",
   },
+  nga: {
+    // The museum asks not to reuse its logo; use a neutral initial badge.
+  },
   met: {
     // The Met publishes no usable site icon, so its mark uses initials.
   },
