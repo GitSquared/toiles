@@ -13,6 +13,7 @@
     "node": "26.x"
   },
   "dependencies": {
+    "@radix-ui/react-popover": "1.3.4",
     "@vercel/blob": "2.9.0",
     "@vercel/speed-insights": "2.1.1",
     "ai": "7.1.1",
