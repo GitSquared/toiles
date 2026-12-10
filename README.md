@@ -45,3 +45,25 @@ The scheduler calls `GET /api/cron/paintings` with `Authorization: Bearer $CRON_
 For an optional catch-up period, `GET /api/cron/paintings/catch-up` uses that same secret. It adds at most one qualifying batch per UTC day until 100 paintings are visible. It reports a no-op without starting a workflow at the target, after a completed batch that day, or after four consecutive empty catch-up batches. The normal Sunday job and its 120-work ceiling are independent. Both schedules and one-off seeds share the same reservation, so only one run spends on curation at a time.
 
 Editorial exclusions in `lib/editorial.ts` hide known misses from the gallery, their detail and image routes, and future collection. The underlying record and image are not deleted.
+
+### National Gallery of Art (Washington)
+
+The [NGA Open Access Policy](https://www.nga.gov/terms-and-notices#open-access-policy)
+releases its designated images under CC0. The bounded NGA shortlist is generated
+from the museum's [Open Data Collection Dataset](https://github.com/NationalGalleryOfArt/opendata).
+The generator joins accessioned landscape-format paintings to **primary images
+explicitly marked open access** in `published_images.csv`; the metadata license
+on `objects.csv` alone does not qualify an image. The app retains the artwork
+credit, links to the official object page, and uses a neutral initials badge.
+
+To refresh, download `data/objects.csv` and `data/published_images.csv` from the
+same verified upstream commit, then run:
+
+```sh
+python3 scripts/build-nga-index.py <upstream-commit-sha> <objects.csv> <published_images.csv>
+```
+
+Review the generated JSON and run the test suite. Only this small metadata
+index is checked in; no image files or large exports are bundled. Discovery
+rotates bounded pages from the index, and ingestion still validates the
+museum JPEG and runs the normal Curator.
