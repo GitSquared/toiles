@@ -10,7 +10,7 @@
 // the same id even after a re-collection.
 import type { Candidate } from "../paintings";
 
-export type SourceId = "cma" | "met" | "nga" | "rijks" | "staedel" | "wellcome" | "nms" | "petitpalais";
+export type SourceId = "cma" | "met" | "nga" | "rijks" | "staedel" | "wellcome" | "nms" | "petitpalais" | "saam";
 export const COMMONS_AGENT = "Toiles/0.1 (art catalog; https://github.com/GitSquared)";
 export const OPEN_LICENSES = ["CC0", "Public Domain Mark 1.0"] as const;
 export type OpenLicense = typeof OPEN_LICENSES[number];
@@ -180,6 +180,23 @@ export const SOURCES: Record<SourceId, SourceRules> = {
         && !/%(?:2f|5c)/i.test(url.pathname)
         && /^\/wikipedia\/commons\/thumb\/[a-f0-9]\/[a-f0-9]{2}\/([A-Za-z0-9_.%()-]+\.jpg)\/1280px-\1$/.test(url.pathname)
         && plain(url);
+    },
+  },
+  saam: {
+    id: "saam",
+    sourceName: "Smithsonian American Art Museum",
+    licenses: ["CC0"],
+    sourcePage: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://americanart.si.edu"
+        && url.pathname === "/collections/search/artwork/" && !url.hash && !url.username && !url.password
+        && /^\?id=[1-9][0-9]{0,11}$/.test(url.search);
+    },
+    imageUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://ids.si.edu"
+        && url.pathname === "/ids/deliveryService" && !url.hash && !url.username && !url.password
+        && /^\?id=SAAM-[A-Za-z0-9._-]{1,60}&max=1280$/.test(url.search);
     },
   },
 };
