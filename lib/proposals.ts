@@ -40,6 +40,34 @@ async function rankCruise(eligible: Candidate[], rank: typeof curate): Promise<C
   }
 }
 
+function combinedUsage(ranked: CurationResult[]): CurationResult["usage"] {
+  return ranked.reduce((total, batch) => ({
+    model: total.model ?? batch.usage.model,
+    calls: total.calls + batch.usage.calls,
+    images: total.images + batch.usage.images,
+    inputTokens: total.inputTokens + batch.usage.inputTokens,
+    outputTokens: total.outputTokens + batch.usage.outputTokens,
+  }), { model: null as string | null, calls: 0, images: 0, inputTokens: 0, outputTokens: 0 });
+}
+
+/** Pick only Gemini-approved images, taking the best from each pool in turn. */
+export async function curateWeekly(
+  eligible: Candidate[], count: number, rank: typeof curate = curate,
+): Promise<CurationResult> {
+  const max = Math.min(MAX_BATCH, Math.max(0, count));
+  if (!max) return { selected: [], usage: combinedUsage([]) };
+  const ranked = await rankCruise(eligible, rank);
+  const selected = new Map<string, Candidate>();
+  for (let i = 0; i < MAX_BATCH && selected.size < max; i++) {
+    for (const { selected: picks } of ranked) {
+      const pick = picks[i];
+      if (pick && !selected.has(pick.id)) selected.set(pick.id, pick);
+      if (selected.size === max) break;
+    }
+  }
+  return { selected: [...selected.values()], usage: combinedUsage(ranked) };
+}
+
 export function isUtcDay(day: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
   const time = Date.parse(day);
@@ -82,13 +110,7 @@ export async function buildPaintingProposal(
   const ranked = cruise
     ? await rankCruise(input, readers.curate)
     : [await readers.curate(input, count)];
-  const usage = ranked.reduce((total, batch) => ({
-    model: total.model ?? batch.usage.model,
-    calls: total.calls + batch.usage.calls,
-    images: total.images + batch.usage.images,
-    inputTokens: total.inputTokens + batch.usage.inputTokens,
-    outputTokens: total.outputTokens + batch.usage.outputTokens,
-  }), { model: null as string | null, calls: 0, images: 0, inputTokens: 0, outputTokens: 0 });
+  const usage = combinedUsage(ranked);
   const selected = ranked.flatMap((batch) => batch.selected);
   const reviewLimit = cruise ? CRUISE_SHORTLISTS * MAX_BATCH : count;
   const shortlist = new Map<string, Candidate>();

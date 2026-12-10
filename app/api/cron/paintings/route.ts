@@ -16,6 +16,10 @@ async function dispatch(operation: PaintingOperation) {
     return new Response("Curator model access is not configured", { status: 503 });
   }
   switch (operation.task) {
+    case "weekly": {
+      const run = await start(collectPaintings, [operation.day, { automatic: true }]);
+      return Response.json({ accepted: true, task: "weekly", runId: run.runId }, { status: 202 });
+    }
     case "propose": {
       const run = await start(proposePaintings, [operation.day, operation.mode ?? "launch"]);
       return Response.json({ accepted: true, task: "propose", runId: run.runId }, { status: 202 });

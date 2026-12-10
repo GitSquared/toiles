@@ -4,16 +4,17 @@ import { weekOf } from "./schedule";
 import { parseApprovedImages, type ApprovedImages } from "./reviewed-seed";
 
 export type PaintingOperation =
+  | { task: "weekly"; day: string }
   | { task: "propose"; day: string; mode?: ProposalMode }
   | { task: "compare"; day: string }
   | { task: "labels" }
   | { task: "publish"; day: string; seed: string[]; approvedImages: ApprovedImages; retry: boolean; cruise?: true }
   | { error: string };
 
-// Until editorial review is finished, the weekly cron remains a discovery
-// trigger only. Publication always requires explicitly supplied approved IDs.
+// The authenticated schedule publishes via the weekly Curator. Explicit
+// operator-supplied seeds are still required to pin every source image.
 export function planPaintingOperation(method: "GET" | "POST", today: string, value?: unknown): PaintingOperation {
-  if (method === "GET") return { task: "propose", day: today, mode: "auto" };
+  if (method === "GET") return { task: "weekly", day: today };
   if (!value || typeof value !== "object" || Array.isArray(value)) return { error: "Invalid request" };
 
   const body = value as { task?: unknown; seed?: unknown; approvedImages?: unknown; retry?: unknown; day?: unknown; mode?: unknown };

@@ -62,9 +62,9 @@ test("the painting route requires the existing secret and won't start without Bl
 });
 
 
-test("the Sunday invocation is a proposal, and only explicit seeds publish", () => {
+test("the authenticated schedule publishes, while manual publication still requires seeds and pins", () => {
   const day = "2026-12-13";
-  assert.deepEqual(planPaintingOperation("GET", day), { task: "propose", day, mode: "auto" });
+  assert.deepEqual(planPaintingOperation("GET", day), { task: "weekly", day });
   assert.deepEqual(planPaintingOperation("POST", day, { task: "propose", day: "2026-12-10" }), {
     task: "propose", day: "2026-12-10",
   });
@@ -96,6 +96,7 @@ test("direct workflow invocations fail without retry when Gateway configuration 
   const day = "2026-12-10";
   for (const invoke of [
     () => collectPaintings(day, { seed: ["cma-141639"] }),
+    () => collectPaintings(day, { automatic: true }),
     () => compareCuratorsForDay(day),
     () => proposePaintings(day),
   ]) {
@@ -117,5 +118,6 @@ test("cruise is current-week only and publication remains exact-pinned", () => {
     { mode: "cruise", seed, approvedImages, day: "2026-12-12" },
     { mode: "cruise", seed, approvedImages, day: "2026-12-16" },
     { mode: "auto", seed, approvedImages },
+    { task: "weekly" },
   ]) assert.equal("error" in planPaintingOperation("POST", day, body), true);
 });
