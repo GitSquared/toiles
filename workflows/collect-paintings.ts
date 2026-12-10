@@ -3,9 +3,10 @@ import { getWorkflowMetadata } from "workflow";
 import { getRun } from "workflow/api";
 import { blobEnabled, imagePath, readCatalogForWrite, writeCatalog, type Catalog } from "../lib/catalog";
 import { curate, type CurationUsage } from "../lib/curate";
+import { isEditoriallyExcluded } from "../lib/editorial";
 import { prepareThumbnail } from "../lib/palette";
-import { MAX_BATCH, MAX_PAINTINGS, type Candidate, type Metadata } from "../lib/paintings";
-import { batchDecision, confirmedFailed, publicationFor } from "../lib/schedule";
+import { MAX_BATCH, type Candidate, type Metadata } from "../lib/paintings";
+import { batchDecision, batchRemaining, confirmedFailed, publicationFor } from "../lib/schedule";
 import { collectCandidates, downloadPainting, fetchCandidate } from "../lib/sources";
 
 export interface CollectOptions {
@@ -13,6 +14,8 @@ export interface CollectOptions {
   seed?: string[];
   /** Replace this week's reservation only if its run is confirmed failed. */
   retry?: boolean;
+  /** One qualifying batch per UTC day until 100 visible works. */
+  catchUp?: boolean;
 }
 
 // A scheduled run collects once for a UTC week; a one-off run may seed specific
@@ -22,7 +25,7 @@ export async function collectPaintings(day: string, options: CollectOptions = {}
   "use workflow";
   const plan = await prepareBatch(day, options);
   if (!plan?.runId) return { day, added: 0 };
-  const assets = await Promise.all(plan.candidates.map((candidate) => storePainting(candidate)));
+  const assets = await Promise.all(plan.candidates.filter(({ id }) => !isEditoriallyExcluded(id)).map((candidate) => storePainting(candidate)));
   const usage = plan.usage ?? { model: null, calls: 0, images: 0, inputTokens: 0, outputTokens: 0 };
   return await publishBatch(plan.day, plan.runId, assets.flatMap((asset) => asset ? [asset] : []), usage);
 }
@@ -44,9 +47,11 @@ async function prepareBatch(day: string, options: CollectOptions) {
   if (!blobEnabled()) throw new Error("Toiles Blob storage is not configured");
   const runId = getWorkflowMetadata().workflowRunId;
   const oneOff = Boolean(options.seed?.length);
+  const catchUp = options.catchUp === true;
+  if (oneOff && catchUp) throw new Error("Cannot combine explicit seeds and catch-up");
 
   const { catalog, etag } = await readCatalogForWrite();
-  const decision = batchDecision(catalog, day, runId, { retry: options.retry, oneOff });
+  const decision = batchDecision(catalog, day, runId, { retry: options.retry, oneOff, catchUp });
   if (decision.action === "bail" || decision.action === "skip") return null;
   // A retry may only replace a reservation whose run failed; a still-running or
   // unreadable one is left for the owner.
@@ -56,22 +61,22 @@ async function prepareBatch(day: string, options: CollectOptions) {
 
   const week = decision.action === "resume" ? decision.pending.week : decision.week;
   const remaining = decision.action === "resume"
-    ? Math.min(MAX_BATCH, MAX_PAINTINGS - catalog.paintings.length)
+    ? batchRemaining(catalog, decision.pending.catchUp)
     : decision.remaining;
 
   // Reserve before paying for discovery or the model. The reservation is the
   // catalog's own pending slot, owned by this run, so it adds no new storage.
   if (decision.action !== "resume") {
-    const reservation = { day, runId, candidates: [], filled: false, ...(oneOff ? {} : { week }) };
+    const reservation = { day, runId, candidates: [], filled: false, ...(catchUp ? { catchUp: true as const } : oneOff ? {} : { week }) };
     if (!await writeCatalog({ ...catalog, pending: reservation }, etag)) return null;
   }
 
   const ids = new Set(catalog.paintings.map((item) => item.id));
   const pool = oneOff
-    ? (await Promise.all(options.seed!.slice(0, MAX_BATCH).map((id) => fetchCandidate(id))))
+    ? (await Promise.all(options.seed!.slice(0, MAX_BATCH).filter((id) => !isEditoriallyExcluded(id)).map((id) => fetchCandidate(id))))
       .flatMap((candidate) => candidate ? [candidate] : [])
     : await collectCandidates(day);
-  const source = pool.filter((candidate) => !ids.has(candidate.id));
+  const source = pool.filter((candidate) => !ids.has(candidate.id) && !isEditoriallyExcluded(candidate.id));
 
   // A short or empty batch is a valid outcome: the curator may find nothing
   // that genuinely qualifies.

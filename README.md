@@ -41,3 +41,7 @@ The scheduler calls `GET /api/cron/paintings` with `Authorization: Bearer $CRON_
 - `{ "retry": true }` retries a week only when its reservation is a confirmed failed run; a published week stays terminal and a still-running batch is never rerun.
 - `{ "task": "labels" }` backfills light/dark labels for works collected before the label existed. It reads the stored images and rewrites only the catalog; blobs, ids and order are untouched.
 - `{ "task": "compare" }` ranks one fixed shortlist with the default and the previous Flash-Lite models and returns their picks and usage. It publishes nothing and needs model access.
+
+For an optional catch-up period, `GET /api/cron/paintings/catch-up` uses that same secret. It adds at most one qualifying batch per UTC day until 100 paintings are visible. It reports a no-op without starting a workflow at the target, after a completed batch that day, or after four consecutive empty catch-up batches. The normal Sunday job and its 120-work ceiling are independent. Both schedules and one-off seeds share the same reservation, so only one run spends on curation at a time.
+
+Editorial exclusions in `lib/editorial.ts` hide known misses from the gallery, their detail and image routes, and future collection. The underlying record and image are not deleted.

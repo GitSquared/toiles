@@ -1,5 +1,6 @@
 import { BlobNotFoundError, BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
 import { z } from "zod";
+import { visiblePaintings } from "./editorial";
 import { fixturePaintings } from "../data/paintings";
 import {
   MAX_BATCH, MAX_PAINTINGS, candidateSchema, metadataSchema, type Painting,
@@ -30,12 +31,17 @@ export const catalogSchema = z.object({
   // scheduled runs. Both are optional so pre-weekly catalogs still parse.
   lastCollectedDay: dateSchema.nullable().optional(),
   lastCollectedWeek: dateSchema.nullable().optional(),
+  catchUp: z.object({
+    day: dateSchema,
+    emptyStreak: z.number().int().min(0),
+  }).optional(),
   pending: z.object({
     day: dateSchema,
     candidates: z.array(candidateSchema).max(MAX_BATCH),
     usage: usageSchema.optional(),
     // Present for a scheduled run; a one-off batch leaves the week mark alone.
     week: dateSchema.optional(),
+    catchUp: z.literal(true).optional(),
     // The run that reserved this batch, so a retry can check whether it is
     // still in flight before replacing it.
     runId: z.string().max(200).optional(),
@@ -131,16 +137,16 @@ export async function writeCatalog(catalog: Catalog, etag: string | null) {
 }
 
 export async function readCatalog(): Promise<Painting[]> {
-  if (!blobEnabled()) return fixturePaintings;
+  if (!blobEnabled()) return visiblePaintings(fixturePaintings);
   try {
     const { catalog } = await readStoredCatalog();
     return catalog.paintings.length
-      ? catalog.paintings.map((item) => ({ ...item, imageUrl: `/api/art/${item.id}` }))
-      : fixturePaintings;
+      ? visiblePaintings(catalog.paintings).map((item) => ({ ...item, imageUrl: `/api/art/${item.id}` }))
+      : visiblePaintings(fixturePaintings);
   } catch {
     // A cold or unavailable store must not make the gallery itself unavailable.
     console.warn("Toiles catalog unavailable; showing the public museum sample");
-    return fixturePaintings;
+    return visiblePaintings(fixturePaintings);
   }
 }
 
