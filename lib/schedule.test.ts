@@ -49,10 +49,11 @@ test("a UTC week runs from Sunday to Sunday regardless of the day asked about", 
   assert.throws(() => weekOf("not-a-day"), /Invalid collection day/);
 });
 
-test("the scheduler runs weekly on Sunday at 05:00 UTC", () => {
+test("the weekly and catch-up cron schedules do not overlap", () => {
   const config = JSON.parse(readFileSync(join(process.cwd(), "vercel.json"), "utf8"));
   assert.deepEqual(config.crons, [
     { path: "/api/cron/paintings", schedule: "0 5 * * 0" },
+    { path: "/api/cron/paintings/catch-up", schedule: "0 12 * * 1-6" },
   ]);
 });
 
