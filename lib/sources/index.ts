@@ -3,11 +3,12 @@ import { cleveland } from "./cleveland";
 import { met } from "./met";
 import { nga } from "./nga";
 import { rijks } from "./rijks";
+import { staedel } from "./staedel";
 import { readLimited, sourceForId, sourceImageAllowed, type SourceAdapter, type SourceId } from "./source";
 
 export { SOURCES, sourceForId, sourceImageAllowed, type SourceAdapter, type SourceId } from "./source";
 
-export const ADAPTERS: readonly SourceAdapter[] = [cleveland, met, nga, rijks];
+export const ADAPTERS: readonly SourceAdapter[] = [cleveland, met, nga, rijks, staedel];
 
 export function adapterForId(id: string): SourceAdapter | null {
   const rules = sourceForId(id);

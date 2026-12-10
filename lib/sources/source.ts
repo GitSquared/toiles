@@ -10,7 +10,7 @@
 // the same id even after a re-collection.
 import type { Candidate } from "../paintings";
 
-export type SourceId = "cma" | "met" | "nga" | "rijks";
+export type SourceId = "cma" | "met" | "nga" | "rijks" | "staedel";
 export const OPEN_LICENSES = ["CC0", "Public Domain Mark 1.0"] as const;
 export type OpenLicense = typeof OPEN_LICENSES[number];
 
@@ -111,6 +111,22 @@ export const SOURCES: Record<SourceId, SourceRules> = {
       const url = parse(value);
       return !!url && url.origin === "https://iiif.micr.io"
         && /^\/[A-Za-z0-9]{3,30}\/full\/1200,\/0\/default\.jpg$/.test(url.pathname)
+        && plain(url);
+    },
+  },
+  staedel: {
+    id: "staedel",
+    sourceName: "Städel Museum",
+    licenses: ["Public Domain Mark 1.0"],
+    sourcePage: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://sammlung.staedelmuseum.de"
+        && /^\/en\/work\/[a-z0-9-]{1,120}$/.test(url.pathname) && plain(url);
+    },
+    imageUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://cdn.staedelmuseum.de"
+        && /^\/images\/[a-f0-9]{2}\/[a-f0-9]{2}\/[1-9][0-9]{0,11}\/thumb-xl\.jpg$/.test(url.pathname)
         && plain(url);
     },
   },

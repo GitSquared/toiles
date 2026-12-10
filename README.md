@@ -77,3 +77,16 @@ carrier, never a license on the object metadata alone. The gallery keeps the
 two rights designations distinct and links to the official collection record.
 The adapter accepts only the publisher's documented IIIF image host and a
 fixed 1200-pixel JPEG variant; ordinary image validation still applies.
+
+### Städel Museum
+
+The [museum's image policy](https://sammlung.staedelmuseum.de/en/concept)
+uses the Public Domain Mark for images of public-domain works. The Städel
+shortlist uses the institution's primary 1024-pixel JPEGs only when the
+official artwork page explicitly labels its **Picture Copyright** public
+domain and offers the work's download. The separate CC0 policy for OAI
+metadata is not used as image rights evidence. The index refresh reads only
+the selected ordinary public work pages listed in `scripts/staedel-works.txt`;
+it never accesses the registration-only OAI interface. Run
+`python3 scripts/build-staedel-index.py` to refresh it, review the data diff,
+and run the tests. The app does not scrape museum pages at runtime.
