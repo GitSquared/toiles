@@ -36,6 +36,7 @@ function loader(
     const [width, height] = sized[item.id] ?? [1200, 800];
     return {
       jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+      blurHash: "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
       palette: palettes[item.id] ?? "light",
       luminance: palettes[item.id] === "dark" ? 0.2 : 0.8,
       width,

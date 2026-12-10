@@ -2,6 +2,7 @@ import { start } from "workflow/api";
 import { checkCronRequest, utcToday } from "../../../../lib/cron";
 import { gatewayAvailable } from "../../../../lib/curate";
 import { planPaintingOperation, type PaintingOperation } from "../../../../lib/painting-cron";
+import { backfillBlurHashes } from "../../../../workflows/backfill-blurhash";
 import { backfillPaletteLabels } from "../../../../workflows/backfill-labels";
 import { collectPaintings } from "../../../../workflows/collect-paintings";
 import { compareCuratorsForDay } from "../../../../workflows/compare-curators";
@@ -12,7 +13,7 @@ export const runtime = "nodejs";
 
 async function dispatch(operation: PaintingOperation) {
   if ("error" in operation) return new Response(operation.error, { status: 400 });
-  if (operation.task !== "labels" && !gatewayAvailable()) {
+  if (operation.task !== "labels" && operation.task !== "blurhash" && !gatewayAvailable()) {
     return new Response("Curator model access is not configured", { status: 503 });
   }
   switch (operation.task) {
@@ -23,6 +24,10 @@ async function dispatch(operation: PaintingOperation) {
     case "propose": {
       const run = await start(proposePaintings, [operation.day, operation.mode ?? "launch"]);
       return Response.json({ accepted: true, task: "propose", runId: run.runId }, { status: 202 });
+    }
+    case "blurhash": {
+      const run = await start(backfillBlurHashes, []);
+      return Response.json({ accepted: true, task: "blurhash", runId: run.runId }, { status: 202 });
     }
     case "labels": {
       const run = await start(backfillPaletteLabels, []);

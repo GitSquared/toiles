@@ -1,4 +1,5 @@
 import { decode, encode } from "jpeg-js";
+import { encode as encodeBlurHash } from "blurhash";
 
 // A deterministic light/dark label for a wallpaper. It comes from the tonal
 // balance of the artwork itself, never from its title, so the same image always
@@ -11,6 +12,7 @@ export interface Tone {
 }
 
 export interface Thumbnail extends Tone {
+  blurHash: string;
   /** A bounded, low-resolution JPEG that can be sent to the curator. */
   jpeg: Uint8Array;
   width: number;
@@ -97,6 +99,16 @@ function downscale(image: Decoded, maxEdge: number): Decoded {
   return { width, height, data };
 }
 
+function hashPixels(image: Decoded) {
+  const small = downscale(image, 32);
+  return encodeBlurHash(new Uint8ClampedArray(small.data), small.width, small.height, 4, 3);
+}
+
+export function blurHashFromJpeg(bytes: Uint8Array): string | null {
+  const image = decodeJpeg(bytes);
+  return image ? hashPixels(image) : null;
+}
+
 // Decode once to produce both the label and the bounded thumbnail the curator
 // may see. Returns null for bytes that are not a decodable, bounded JPEG.
 export function prepareThumbnail(bytes: Uint8Array, maxEdge = MAX_EDGE): Thumbnail | null {
@@ -105,5 +117,5 @@ export function prepareThumbnail(bytes: Uint8Array, maxEdge = MAX_EDGE): Thumbna
   const small = downscale(source, clamp(maxEdge, 64, 1024));
   const encoded = encode({ data: Buffer.from(small.data), width: small.width, height: small.height }, JPEG_QUALITY);
   const tone = toneFromPixels(source.data, source.width, source.height);
-  return { ...tone, jpeg: new Uint8Array(encoded.data), width: source.width, height: source.height };
+  return { ...tone, blurHash: hashPixels(source), jpeg: new Uint8Array(encoded.data), width: source.width, height: source.height };
 }

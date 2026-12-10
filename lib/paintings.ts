@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isPaintingBlurHash } from "./painting-blurhash";
 import { OPEN_LICENSES, sourceForId, type OpenLicense } from "./sources/source";
 
 // The gallery grows towards this ceiling, never past it.
@@ -28,6 +29,7 @@ const metadataFields = {
   // The light/dark label is derived from the image, never from the title. It is
   // optional so catalogs written before the label existed still parse.
   palette: z.enum(["light", "dark"]).nullable().optional(),
+  blurHash: z.string().refine(isPaintingBlurHash).optional(),
 };
 
 // Rights and attribution come from the source, keyed off the id prefix. An id

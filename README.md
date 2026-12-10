@@ -162,3 +162,7 @@ affects Vercel, not copies already cached by a browser for up to one hour.
 For a still-published artwork, send two GETs from the same region
 (`curl -sS -D - -o /dev/null URL`) and check that `x-vercel-cache`
 reports a `HIT` after warming.
+
+### Backfill painting placeholders
+
+New paintings get a compact BlurHash from the existing thumbnail decode. For earlier paintings, send an authenticated `POST /api/cron/paintings` with `{"task":"blurhash"}` and inspect the returned Workflow run. Expect `remaining: 0` for the first ~100 works; if `remaining` or `unreadable` is nonzero, inspect the run before retrying. Each run processes at most 120 missing visible records in small steps and conditionally updates only catalog metadata. Existing hashes, excluded works, scheduler state and original JPEGs are untouched. No Curator model calls are made.
