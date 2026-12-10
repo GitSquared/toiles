@@ -19,6 +19,8 @@ export interface CollectOptions {
   retry?: boolean;
   /** One qualifying batch per UTC day until 100 visible works. */
   catchUp?: boolean;
+  /** One exact-image-reviewed publication per UTC week after launch. */
+  cruise?: boolean;
 }
 
 // A scheduled run collects once for a UTC week; a one-off run may seed specific
@@ -54,13 +56,18 @@ async function prepareBatch(day: string, options: CollectOptions) {
   if (!blobEnabled()) throw new Error("Toiles Blob storage is not configured");
   if (!gatewayAvailable()) throw new FatalError("Curator AI Gateway credentials are unavailable");
   const runId = getWorkflowMetadata().workflowRunId;
-  const oneOff = Boolean(options.seed?.length);
+  const seeded = Boolean(options.seed?.length);
+  const cruise = options.cruise === true;
+  const oneOff = seeded && !cruise;
   const catchUp = options.catchUp === true;
-  if (options.approvedImages !== undefined && !oneOff) throw new Error("Image pins require an explicit seed");
-  if (oneOff && catchUp) throw new Error("Cannot combine explicit seeds and catch-up");
+  if (cruise && (!seeded || !options.approvedImages || options.seed!.some((id) => !options.approvedImages![id]))) {
+    throw new FatalError("Weekly publication requires exact reviewed image URLs");
+  }
+  if (options.approvedImages !== undefined && !seeded) throw new Error("Image pins require an explicit seed");
+  if (seeded && catchUp) throw new Error("Cannot combine explicit seeds and catch-up");
 
   const { catalog, etag } = await readCatalogForWrite();
-  const decision = batchDecision(catalog, day, runId, { retry: options.retry, oneOff, catchUp });
+  const decision = batchDecision(catalog, day, runId, { retry: options.retry, oneOff, catchUp, cruise });
   if (decision.action === "bail" || decision.action === "skip") return null;
   // A retry may only replace a reservation whose run failed; a still-running or
   // unreadable one is left for the owner.
@@ -81,7 +88,7 @@ async function prepareBatch(day: string, options: CollectOptions) {
   }
 
   const ids = new Set(catalog.paintings.map((item) => item.id));
-  const pool = oneOff
+  const pool = seeded
     ? await resolveReviewedSeed(options.seed!, options.approvedImages)
     : await collectCandidates(day);
   const source = pool.filter((candidate) => !ids.has(candidate.id) && !isEditoriallyExcluded(candidate.id));

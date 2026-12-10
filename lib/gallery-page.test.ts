@@ -41,3 +41,19 @@ test("new prepended works do not shift an existing cursor, and removed cursors f
   assert.equal(galleryPage(catalog.filter(({ id }) => id !== first.next), "all", first.next), null);
   assert.equal(galleryPage([], undefined).next, null);
 });
+
+test("the entire 900-work collection can be traversed without inflating page size", () => {
+  const large = Array.from({ length: 900 }, (_, index) => ({
+    id: `cma-${index + 1}`, sourceName: "Cleveland",
+  }));
+  let page = galleryPage(large, undefined);
+  const loaded = [...page.items];
+  while (page.next) {
+    const next = galleryPage(large, page.source, page.next);
+    assert.ok(next);
+    assert.ok(next.items.length <= GALLERY_PAGE_SIZE);
+    loaded.push(...next.items);
+    page = next;
+  }
+  assert.deepEqual(loaded, large);
+});

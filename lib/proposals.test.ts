@@ -98,3 +98,26 @@ test("a failed curator never becomes a proposed fallback batch", async () => {
   }), (reason) => reason === error);
   assert.equal(JSON.stringify(existing), snapshot);
 });
+
+test("scheduled discovery switches from launch to cruise at exactly 100 visible", async () => {
+  const available = [art(200), art(201)];
+  const readers = (existing: Catalog, expectedCount: number) => ({
+    readCatalog: async () => ({ catalog: existing }),
+    collect: async () => available,
+    curate: async (_pool: Candidate[], count: number) => {
+      assert.equal(count, expectedCount);
+      return { selected: [available[0]], usage };
+    },
+  });
+  const launch = await buildPaintingProposal(day, readers(catalog(99), 1), "auto");
+  assert.equal(launch.candidates.length, 1);
+  assert.equal("mode" in launch, false);
+  const cruise = await buildPaintingProposal(day, readers(catalog(100), 15), "auto");
+  assert.equal(cruise.mode, "cruise");
+  assert.equal(cruise.candidates.length, 1);
+  const weeklyUsed = await buildPaintingProposal(day,
+    readers({ ...catalog(100), lastCollectedWeek: "2026-12-06" }, 0), "cruise");
+  assert.equal(weeklyUsed.usage, null);
+  const premature = await buildPaintingProposal(day, readers(catalog(99), 0), "cruise");
+  assert.equal(premature.usage, null);
+});

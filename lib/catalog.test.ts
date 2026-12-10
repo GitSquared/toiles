@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { fixturePaintings } from "../data/paintings";
-import { readCatalog, readCatalogForWrite, releaseUnfilledReservation, withPaletteLabels, writeCatalog, catalogSchema, type Catalog } from "./catalog";
+import { readCatalog, readCatalogForWrite, releaseUnfilledReservation, withPaletteLabels, writeCatalog, catalogSchema, encodeCatalog, MAX_CATALOG_BYTES, type Catalog } from "./catalog";
 import { MAX_BATCH, MAX_PAINTINGS } from "./paintings";
 
 test("without Blob credentials the gallery serves the open sample catalog", async () => {
@@ -24,6 +24,13 @@ test("a pending batch can publish using the storage version, not the HTTP ETag",
   let catalog: Catalog = {
     version: 1, paintings: [], lastCollectedDay: null, pending: { day, candidates: [] },
   };
+  const reference = catalogSchema.parse({ version: 1, paintings: oldPaintings, pending: null }).paintings[0];
+  catalog.paintings = Array.from({ length: MAX_PAINTINGS }, (_, index) => ({
+    ...reference,
+    id: `cma-${index + 1}`, title: "海".repeat(300), creditLine: "Å".repeat(700),
+  }));
+  assert.ok(Buffer.byteLength(JSON.stringify(catalog)) > 512_000);
+  let advertisedSize: number | undefined;
   let revision = 1;
   let changeDuringRead = false;
   const mutations: Array<string | undefined> = [];
@@ -46,7 +53,7 @@ test("a pending batch can publish using the storage version, not the HTTP ETag",
         changeDuringRead = false;
       }
       res.writeHead(200, {
-        "content-type": "application/json", "content-length": Buffer.byteLength(current),
+        "content-type": "application/json", "content-length": advertisedSize ?? Buffer.byteLength(current),
         etag: `W/"delivery-${revision}"`,
       }).end(current);
     } else if (req.method === "PUT") {
@@ -90,6 +97,7 @@ test("a pending batch can publish using the storage version, not the HTTP ETag",
   const snapshot = await readCatalogForWrite();
   assert.equal(snapshot.catalog.pending?.day, day);
   assert.equal(snapshot.etag, "storage-1");
+  assert.equal(snapshot.catalog.paintings.length, MAX_PAINTINGS);
   const completed = { ...snapshot.catalog, pending: null, lastCollectedDay: day };
   assert.equal(await writeCatalog(completed, 'W/"delivery-1"'), false);
   assert.equal(await writeCatalog(completed, snapshot.etag), true);
@@ -99,6 +107,10 @@ test("a pending batch can publish using the storage version, not the HTTP ETag",
   const reconciled = await readCatalogForWrite();
   assert.equal(reconciled.catalog.pending?.day, "2026-12-10");
   assert.equal(reconciled.etag, "storage-3");
+  assert.deepEqual(reconciled.catalog.paintings, completed.paintings);
+
+  advertisedSize = MAX_CATALOG_BYTES + 1;
+  await assert.rejects(readCatalogForWrite(), /Unusable Toiles catalog/);
 });
 
 const oldPaintings = [{
@@ -196,4 +208,17 @@ test("failed ranking releases only the still-unfilled reservation owned by that 
     read: async () => ({ catalog: { ...existing, pending: { ...stopped, filled: true } }, etag: "new" }),
     write: async () => { throw new Error("must not release a filled reservation"); },
   });
+});
+
+test("the write byte ceiling rejects an otherwise valid catalog before upload", () => {
+  const reference = catalogSchema.parse({ version: 1, paintings: oldPaintings, pending: null }).paintings[0];
+  const catalog: Catalog = {
+    version: 1, pending: null,
+    paintings: Array.from({ length: MAX_PAINTINGS }, (_, index) => ({
+      ...reference, id: `cma-${index + 1}`, title: "\u0000".repeat(300),
+      creditLine: "\u0000".repeat(700),
+    })),
+  };
+  assert.equal(catalogSchema.safeParse(catalog).success, true);
+  assert.throws(() => encodeCatalog(catalog), /catalog is too large/);
 });

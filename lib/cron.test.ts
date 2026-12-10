@@ -64,7 +64,7 @@ test("the painting route requires the existing secret and won't start without Bl
 
 test("the Sunday invocation is a proposal, and only explicit seeds publish", () => {
   const day = "2026-12-13";
-  assert.deepEqual(planPaintingOperation("GET", day), { task: "propose", day });
+  assert.deepEqual(planPaintingOperation("GET", day), { task: "propose", day, mode: "auto" });
   assert.deepEqual(planPaintingOperation("POST", day, { task: "propose", day: "2026-12-10" }), {
     task: "propose", day: "2026-12-10",
   });
@@ -102,4 +102,20 @@ test("direct workflow invocations fail without retry when Gateway configuration 
     await assert.rejects(invoke, (error) =>
       error instanceof FatalError && /Gateway credentials/.test(error.message));
   }
+});
+
+test("cruise is current-week only and publication remains exact-pinned", () => {
+  const day = "2026-12-15";
+  const seed = ["cma-141639"];
+  const approvedImages = { "cma-141639": "https://openaccess-cdn.clevelandart.org/2014.12/2014.12_web.jpg" };
+  assert.deepEqual(planPaintingOperation("POST", day, { mode: "cruise", task: "propose" }),
+    { task: "propose", day, mode: "cruise" });
+  assert.deepEqual(planPaintingOperation("POST", day, { mode: "cruise", day: "2026-12-13", seed, approvedImages }),
+    { task: "publish", day: "2026-12-13", seed, approvedImages, retry: false, cruise: true });
+  for (const body of [
+    { mode: "cruise", seed },
+    { mode: "cruise", seed, approvedImages, day: "2026-12-12" },
+    { mode: "cruise", seed, approvedImages, day: "2026-12-16" },
+    { mode: "auto", seed, approvedImages },
+  ]) assert.equal("error" in planPaintingOperation("POST", day, body), true);
 });

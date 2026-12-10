@@ -17,7 +17,7 @@ async function dispatch(operation: PaintingOperation) {
   }
   switch (operation.task) {
     case "propose": {
-      const run = await start(proposePaintings, [operation.day]);
+      const run = await start(proposePaintings, [operation.day, operation.mode ?? "launch"]);
       return Response.json({ accepted: true, task: "propose", runId: run.runId }, { status: 202 });
     }
     case "labels": {
@@ -29,8 +29,8 @@ async function dispatch(operation: PaintingOperation) {
       return Response.json({ accepted: true, task: "compare", runId: run.runId }, { status: 202 });
     }
     case "publish": {
-      const { day, seed, approvedImages, retry } = operation;
-      const run = await start(collectPaintings, [day, { seed, approvedImages, ...(retry ? { retry: true } : {}) }]);
+      const { day, seed, approvedImages, retry, cruise } = operation;
+      const run = await start(collectPaintings, [day, { seed, approvedImages, ...(retry ? { retry: true } : {}), ...(cruise ? { cruise: true } : {}) }]);
       return Response.json({ accepted: true, seeded: true, retry, runId: run.runId }, { status: 202 });
     }
   }
