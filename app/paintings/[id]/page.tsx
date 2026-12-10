@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { readCatalogState } from "../../../lib/catalog";
+import type { GalleryQuery } from "../../../lib/gallery-filter";
 import { PAINTING_ID } from "../../../lib/paintings";
 import { Collection } from "../../collection";
 
@@ -27,10 +28,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   };
 }
 
-export default async function PaintingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ source?: string | string[] }> }) {
+export default async function PaintingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<GalleryQuery> }) {
   const { id } = await params;
   const painting = await loadPainting(id);
   if (!painting) notFound();
-  const [{ paintings, unavailable }, { source }] = await Promise.all([loadCatalog(), searchParams]);
-  return <Collection paintings={paintings} queried={typeof source === "string" ? source : undefined} unavailable={unavailable} selected={painting} />;
+  const [{ paintings, unavailable }, queried] = await Promise.all([loadCatalog(), searchParams]);
+  return <Collection paintings={paintings} queried={queried} unavailable={unavailable} selected={painting} />;
 }
