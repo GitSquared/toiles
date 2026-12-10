@@ -137,3 +137,28 @@ file-specific CC0 contribution marker before Toiles uses its 1280-pixel JPEG.
 The underlying artwork's separate public-domain status is not a substitute
 for the image's CC0 marker. Attribution and artwork links point to SMK itself.
 No account, SMK API, or bundled images are used.
+
+### Public painting image cache
+
+Only successful, published JPEGs at the canonical production gallery receive
+a 30-day Vercel CDN TTL and a one-hour browser TTL. The backing Blob store
+stays private. Preview and generated deployment URLs, query or authenticated
+requests, errors and conditional 304 responses do not populate the edge
+cache. No other routes use this cache policy.
+
+To withdraw a painting, first remove it from the published catalog or add an
+editorial exclusion and deploy that change. Verify the origin denies a
+query-suffixed image request. Then, from the linked production Vercel project,
+delete the tag for that ID, not the whole cache:
+
+```sh
+vercel cache dangerously-delete --tag painting-<source-id>
+```
+
+[Delete, rather than invalidate](https://vercel.com/docs/caching/cdn-cache/purge),
+so a read cannot receive stale cached artwork while it is refreshed. Verify
+that the ordinary canonical image URL now returns 404, too. The tag deletion
+affects Vercel, not copies already cached by a browser for up to one hour.
+For a still-published artwork, send two GETs from the same region
+(`curl -sS -D - -o /dev/null URL`) and check that `x-vercel-cache`
+reports a `HIT` after warming.
