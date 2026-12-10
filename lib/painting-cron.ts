@@ -1,20 +1,22 @@
 import { MAX_BATCH, PAINTING_ID } from "./paintings";
-import { isUtcDay } from "./proposals";
+import { isUtcDay, type ProposalMode } from "./proposals";
+import { weekOf } from "./schedule";
 import { parseApprovedImages, type ApprovedImages } from "./reviewed-seed";
 
 export type PaintingOperation =
-  | { task: "propose" | "compare"; day: string }
+  | { task: "propose"; day: string; mode?: ProposalMode }
+  | { task: "compare"; day: string }
   | { task: "labels" }
-  | { task: "publish"; day: string; seed: string[]; approvedImages: ApprovedImages; retry: boolean }
+  | { task: "publish"; day: string; seed: string[]; approvedImages: ApprovedImages; retry: boolean; cruise?: true }
   | { error: string };
 
 // Until editorial review is finished, the weekly cron remains a discovery
 // trigger only. Publication always requires explicitly supplied approved IDs.
 export function planPaintingOperation(method: "GET" | "POST", today: string, value?: unknown): PaintingOperation {
-  if (method === "GET") return { task: "propose", day: today };
+  if (method === "GET") return { task: "propose", day: today, mode: "auto" };
   if (!value || typeof value !== "object" || Array.isArray(value)) return { error: "Invalid request" };
 
-  const body = value as { task?: unknown; seed?: unknown; approvedImages?: unknown; retry?: unknown; day?: unknown };
+  const body = value as { task?: unknown; seed?: unknown; approvedImages?: unknown; retry?: unknown; day?: unknown; mode?: unknown };
   if (body.task === "labels") return { task: "labels" };
   if (body.task !== undefined && body.task !== "propose" && body.task !== "compare") {
     return { error: "Unknown painting task" };
@@ -23,7 +25,15 @@ export function planPaintingOperation(method: "GET" | "POST", today: string, val
     return { error: "Invalid UTC painting day" };
   }
   const day = (body.day ?? today) as string;
-  if (body.task === "propose" || body.task === "compare") return { task: body.task, day };
+  if (body.mode !== undefined && body.mode !== "cruise") return { error: "Unknown painting mode" };
+  const cruise = body.mode === "cruise";
+  if (cruise && (day > today || weekOf(day) !== weekOf(today))) {
+    return { error: "Cruise day must be in the current UTC week" };
+  }
+  if (body.task === "compare") {
+    return cruise ? { error: "Comparison does not have a cruise mode" } : { task: "compare", day };
+  }
+  if (body.task === "propose") return { task: "propose", day, ...(cruise ? { mode: "cruise" as const } : {}) };
 
   if (!Array.isArray(body.seed) || !body.seed.length || body.seed.length > MAX_BATCH
     || !body.seed.every((id) => typeof id === "string" && PAINTING_ID.test(id))) {
@@ -32,5 +42,5 @@ export function planPaintingOperation(method: "GET" | "POST", today: string, val
   const seed = [...new Set(body.seed as string[])];
   const approvedImages = parseApprovedImages(seed, body.approvedImages);
   if (!approvedImages) return { error: "Pin the reviewed source image URL for every seeded work" };
-  return { task: "publish", day, seed, approvedImages, retry: body.retry === true };
+  return { task: "publish", day, seed, approvedImages, retry: body.retry === true, ...(cruise ? { cruise: true as const } : {}) };
 }

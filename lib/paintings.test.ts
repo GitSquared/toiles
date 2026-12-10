@@ -73,7 +73,7 @@ test("a candidate's image must come from its own source, and palette is an image
   assert.equal(candidateSchema.safeParse({ ...candidate, palette: "bright" }).success, false);
 });
 
-test("the catalog schema keeps the existing ceilings", () => {
-  assert.equal(MAX_PAINTINGS, 120);
+test("the catalog has a 900-work ceiling and keeps the 15-work batch cap", () => {
+  assert.equal(MAX_PAINTINGS, 900);
   assert.equal(MAX_BATCH, 15);
 });

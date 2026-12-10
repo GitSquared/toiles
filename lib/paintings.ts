@@ -2,7 +2,7 @@ import { z } from "zod";
 import { OPEN_LICENSES, sourceForId, type OpenLicense } from "./sources/source";
 
 // The gallery grows towards this ceiling, never past it.
-export const MAX_PAINTINGS = 120;
+export const MAX_PAINTINGS = 900;
 // How many works one collection run may add, shared across every source.
 export const MAX_BATCH = 15;
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -16,7 +16,7 @@ const metadataFields = {
   artist: z.string().max(500).nullable(),
   date: z.string().max(120).nullable(),
   sourceName: z.string().min(1).max(120),
-  sourceUrl: z.url(),
+  sourceUrl: z.url().max(2048),
   creditLine: z.string().max(700).nullable(),
   license: z.enum(OPEN_LICENSES),
   width: z.number().int().positive().max(20_000).nullable(),
@@ -54,7 +54,7 @@ export const metadataSchema = z.object(metadataFields).superRefine(checkSource);
 
 export const candidateSchema = z.object({
   ...metadataFields,
-  upstreamImage: z.url(),
+  upstreamImage: z.url().max(2048),
 }).superRefine((value, ctx) => {
   checkSource(value, ctx);
   const rules = sourceForId(value.id);

@@ -7,6 +7,7 @@ import {
 } from "./paintings";
 
 const CATALOG = "catalog/v1.json";
+export const MAX_CATALOG_BYTES = 4 * 1024 * 1024;
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 // Aggregate curator usage for the last published batch, so a later task can
@@ -77,7 +78,7 @@ export function withPaletteLabels<T extends { id: string; palette?: "light" | "d
 async function readCatalogBody(urlOrPathname: string): Promise<Catalog | null> {
   const blob = await get(urlOrPathname, { access: "private", useCache: false });
   if (!blob) return null;
-  if (blob.statusCode !== 200 || blob.blob.size > 512_000) {
+  if (blob.statusCode !== 200 || blob.blob.size > MAX_CATALOG_BYTES) {
     await blob.stream?.cancel();
     throw new Error("Unusable Toiles catalog");
   }
@@ -115,10 +116,16 @@ export async function readCatalogForWrite(): Promise<{ catalog: Catalog; etag: s
   throw new Error("Toiles catalog changed during the origin read");
 }
 
+export function encodeCatalog(catalog: Catalog): string {
+  const serialized = JSON.stringify(catalogSchema.parse(catalog));
+  if (Buffer.byteLength(serialized, "utf8") > MAX_CATALOG_BYTES) throw new Error("Toiles catalog is too large");
+  return serialized;
+}
+
 export async function writeCatalog(catalog: Catalog, etag: string | null) {
-  const checked = catalogSchema.parse(catalog);
+  const body = encodeCatalog(catalog);
   try {
-    await put(CATALOG, JSON.stringify(checked), {
+    await put(CATALOG, body, {
       access: "private",
       addRandomSuffix: false,
       allowOverwrite: etag !== null,

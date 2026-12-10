@@ -5,7 +5,7 @@ import { MAX_BATCH, MAX_PAINTINGS, type Metadata } from "./paintings";
 
 export const CATCH_UP_TARGET = 100;
 export const MAX_CATCH_UP_EMPTY_BATCHES = 4;
-type BatchOptions = { retry?: boolean; oneOff?: boolean; catchUp?: boolean };
+type BatchOptions = { retry?: boolean; oneOff?: boolean; catchUp?: boolean; cruise?: boolean };
 
 // Scheduled collection is idempotent for a UTC week. The week key is the Sunday
 // (00:00 UTC) that opens the week containing a day.
@@ -27,7 +27,7 @@ export type BatchDecision =
   | { action: "resume"; pending: NonNullable<Catalog["pending"]> }
   | { action: "inspect"; pending: NonNullable<Catalog["pending"]>; week: string; remaining: number }
   | { action: "bail"; reason: "owned" }
-  | { action: "skip"; reason: "week" | "full" | "day" | "stalled" }
+  | { action: "skip"; reason: "week" | "full" | "day" | "stalled" | "launch" }
   | { action: "claim"; week: string; remaining: number };
 
 export function batchRemaining(catalog: Catalog, catchUp?: boolean): number {
@@ -45,6 +45,12 @@ export function catchUpStopReason(catalog: Catalog, day: string): "full" | "stal
   return null;
 }
 
+export function lastPublicationWeek(catalog: Catalog): string | null {
+  return catalog.lastCollectedWeek === undefined
+    ? (catalog.lastCollectedDay ? weekOf(catalog.lastCollectedDay) : null)
+    : catalog.lastCollectedWeek;
+}
+
 // Check budget and cadence before sources or the model are touched. All modes
 // share one pending slot. A different day is not permission to steal from a
 // still-running workflow; a later run may reclaim a confirmed failed owner.
@@ -55,9 +61,8 @@ export function batchDecision(
   options: BatchOptions = {},
 ): BatchDecision {
   const week = weekOf(day);
-  const lastWeek = catalog.lastCollectedWeek === undefined
-    ? (catalog.lastCollectedDay ? weekOf(catalog.lastCollectedDay) : null)
-    : catalog.lastCollectedWeek;
+  const lastWeek = lastPublicationWeek(catalog);
+  if (options.cruise && visiblePaintings(catalog.paintings).length < CATCH_UP_TARGET) return { action: "skip", reason: "launch" };
   if (!options.oneOff && !options.catchUp && lastWeek && lastWeek >= week) {
     return { action: "skip", reason: "week" };
   }

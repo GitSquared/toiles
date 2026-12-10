@@ -187,3 +187,22 @@ test("legacy weekly dedup uses the last day only when the explicit week is absen
     { action: "skip", reason: "week" });
   assert.equal(batchDecision(makeCatalog({ lastCollectedDay: day, lastCollectedWeek: null }), day, "run-a").action, "claim");
 });
+
+test("reviewed cruise cannot start before launch or publish twice in one UTC week", () => {
+  const day = "2026-12-13";
+  const runId = "reviewed-cruise";
+  const paintings = fullCeiling.slice(0, CATCH_UP_TARGET);
+  assert.deepEqual(batchDecision(makeCatalog({ paintings: paintings.slice(1) }), day, runId,
+    { cruise: true }), { action: "skip", reason: "launch" });
+  const launched = makeCatalog({ paintings });
+  assert.deepEqual(batchDecision(launched, day, runId, { cruise: true }),
+    { action: "claim", week: day, remaining: 15 });
+  const reserved = { ...launched, pending: { day, runId, week: day, candidates: [candidate], filled: true } };
+  assert.equal(batchDecision(reserved, day, "parallel", { cruise: true }).action, "bail");
+  const publication = publicationFor(reserved, { day, runId, assets: [metadata], usage });
+  assert.ok(publication);
+  assert.equal(publication.added, 1);
+  assert.deepEqual(batchDecision(publication.catalog, "2026-12-14", "retry", { cruise: true, retry: true }),
+    { action: "skip", reason: "week" });
+  assert.equal(batchDecision(publication.catalog, "2026-12-20", "next-week", { cruise: true }).action, "claim");
+});
