@@ -13,13 +13,12 @@ export const MUSEUM_MARKS = {
   staedel: { iconPath: "/museum-marks/staedel.png" },
   wellcome: { iconPath: "/museum-marks/wellcome.png" },
   nms: { iconPath: "/museum-marks/nms.png" },
-  // These are plain editorial labels, not reproductions of museum logos.
-  nga: { monogram: "NGA" },
-  met: { monogram: "MET" },
-  petitpalais: { monogram: "PP" },
-  saam: { monogram: "SAAM" },
-  smk: { monogram: "SMK" },
-  ycba: { monogram: "YCBA" },
+  nga: { iconPath: "/museum-marks/nga.png", monogram: "NGA" },
+  met: { iconPath: "/museum-marks/met.png", monogram: "MET" },
+  petitpalais: { iconPath: "/museum-marks/petitpalais.png", monogram: "PP" },
+  saam: { iconPath: "/museum-marks/saam.png", monogram: "SAAM" },
+  smk: { iconPath: "/museum-marks/smk.png", monogram: "SMK" },
+  ycba: { iconPath: "/museum-marks/ycba.png", monogram: "YCBA" },
 } as const satisfies Record<SourceId, MuseumMark>;
 
 export function museumMark(sourceId: string): MuseumMark | undefined {
