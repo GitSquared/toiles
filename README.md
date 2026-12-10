@@ -90,3 +90,11 @@ the selected ordinary public work pages listed in `scripts/staedel-works.txt`;
 it never accesses the registration-only OAI interface. Run
 `python3 scripts/build-staedel-index.py` to refresh it, review the data diff,
 and run the tests. The app does not scrape museum pages at runtime.
+
+### Nationalmuseum Stockholm
+
+The Swedish Nationalmuseum [officially released paintings as public domain](https://www.nationalmuseum.se/en/nationalmuseum-releases-3-000-images-on-wikimedia-commons) in [partnership with Wikimedia Sverige](https://commons.wikimedia.org/wiki/Commons:Nationalmuseum_Stockholm). The metadata license and image rights are distinct: CC0 catalogue data, Public Domain Mark 1.0 images. Catalogue URLs link to the museum detail, and credit separately names the photographer when available.
+
+The bounded index (`nms-<museum object id>`) joins records in the museum-linked [LIDO snapshot](https://github.com/NationalmuseumSWE/WikidataCollection/tree/84ab04e38fb82b459134f6755fa48710c00d43df) to exact TIFFs in the partner release. At collection time one public Commons query verifies up to 24 exact file identities, original hashes, rights and partner category, then checks the 1280px JPEG derivative corresponds to that original. No credential, scraping, general Commons feed, or full-resolution TIFF download is required.
+
+To regenerate the index, place the three pinned `valid_items_transform_*.tgz` archives and `verified-*.json` Commons Action API responses in a scratch directory. Start with up to two 30-file pages in the Commons categories “Landscape paintings in the Nationalmuseum Stockholm”, “Marine paintings in the Nationalmuseum Stockholm” and “19th-century landscape paintings in the Nationalmuseum Stockholm”. Take the wide single-file candidates listed in the [partnership](https://commons.wikimedia.org/wiki/Category:Images_from_the_Nationalmuseum_Stockholm) and re-query their page IDs (up to 30 per request) with `action=query&format=json&formatversion=2&prop=imageinfo&iiprop=url%7Csize%7Cmime%7Cextmetadata%7Csha1&iiextmetadatafilter=Categories%7CCopyrighted%7CLicense%7CRestrictions&iiurlwidth=1280`. Save those recheck responses as `verified-*.json` and run `python3 scripts/index-nationalmuseum.py /path/to/scratch > data/nationalmuseum-open-access.json`.
