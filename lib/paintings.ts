@@ -8,7 +8,7 @@ export const MAX_BATCH = 15;
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 // A work is identified by its source and the source's own id, so it keeps the
 // same identity across collection runs. See lib/sources/source.ts.
-export const PAINTING_ID = /^(cma|met|nga|rijks|staedel)-[1-9][0-9]{0,11}$/;
+export const PAINTING_ID = /^(?:(?:cma|met|nga|rijks|staedel)-[1-9][0-9]{0,11}|wellcome-[a-z0-9]{8})$/;
 
 const metadataFields = {
   id: z.string().regex(PAINTING_ID),
