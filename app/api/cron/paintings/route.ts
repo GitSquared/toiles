@@ -27,8 +27,8 @@ async function dispatch(operation: PaintingOperation) {
       return Response.json({ accepted: true, task: "compare", runId: run.runId }, { status: 202 });
     }
     case "publish": {
-      const { day, seed, retry } = operation;
-      const run = await start(collectPaintings, [day, { seed, ...(retry ? { retry: true } : {}) }]);
+      const { day, seed, approvedImages, retry } = operation;
+      const run = await start(collectPaintings, [day, { seed, approvedImages, ...(retry ? { retry: true } : {}) }]);
       return Response.json({ accepted: true, seeded: true, retry, runId: run.runId }, { status: 202 });
     }
   }

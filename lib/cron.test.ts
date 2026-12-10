@@ -27,6 +27,8 @@ test("the painting route requires the existing secret and won't start without Bl
   for (const body of [
     { task: "porpose" }, { task: null }, { task: "publish", seed: ["cma-141639"] },
     { retry: true }, {}, { task: "propose", day: "2026-02-29" },
+    { seed: ["cma-141639"] },
+    { seed: ["cma-141639"], approvedImages: { "cma-141639": "https://example.test/alternate.jpg" } },
   ]) {
     const response = await POST(new Request("https://test.invalid/api/cron/paintings", {
       method: "POST",
@@ -46,9 +48,13 @@ test("the Sunday invocation is a proposal, and only explicit seeds publish", () 
   });
   assert.deepEqual(planPaintingOperation("POST", day, { task: "labels" }), { task: "labels" });
   assert.deepEqual(planPaintingOperation("POST", day, { task: "compare" }), { task: "compare", day });
-  assert.deepEqual(planPaintingOperation("POST", day, { seed: ["cma-141639", "cma-141639"], retry: true }), {
-    task: "publish", day, seed: ["cma-141639"], retry: true,
+  const approvedImages = { "cma-141639": "https://openaccess-cdn.clevelandart.org/2014.12/2014.12_web.jpg" };
+  assert.deepEqual(planPaintingOperation("POST", day, {
+    seed: ["cma-141639", "cma-141639"], approvedImages, retry: true,
+  }), {
+    task: "publish", day, seed: ["cma-141639"], approvedImages, retry: true,
   });
+  assert.equal("error" in planPaintingOperation("POST", day, { seed: ["cma-141639"] }), true);
   assert.equal("error" in planPaintingOperation("POST", day, { retry: true }), true);
   assert.equal("error" in planPaintingOperation("POST", day, { task: "porpose", seed: ["cma-141639"] }), true);
 });

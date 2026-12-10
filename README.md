@@ -38,7 +38,7 @@ A work must be a wide, non-square wallpaper shape, but that shape is not treated
 The scheduler calls `GET /api/cron/paintings` with `Authorization: Bearer $CRON_SECRET` to queue a read-only proposal. The same authenticated route accepts these explicit `POST` operations:
 
 - `{ "task": "propose", "day": "2026-12-10" }` returns candidate IDs, source image links, credits, palette and usage in the Workflow result. It never writes to the catalog. The UTC day is optional.
-- `{ "seed": ["cma-141639", "met-436535"] }` is the publication boundary. Supply only visually approved source-qualified IDs; at most fifteen works pass through the normal adapters and curator. Include `"retry": true` alongside the approved IDs to retry a confirmed failed reservation; seedless retries are refused during review.
+- Publish via `{ "seed": ["<source-id>"], "approvedImages": { "<source-id>": "<exact imageUrl from the proposal>" } }`. Supply only visually approved works. Each is resolved through its museum adapter again; if the currently eligible image URL differs from the reviewed URL, the work is skipped. At most fifteen works are ranked again by the curator. Include `"retry": true` alongside the same approved IDs and URLs to retry a confirmed failed reservation.
 - `{ "task": "labels" }` backfills light/dark labels for works collected before the label existed. It reads the stored images and rewrites only the catalog; blobs, ids and order are untouched.
 - `{ "task": "compare" }` ranks one fixed shortlist with the default and the previous Flash-Lite models and returns their picks and usage. It publishes nothing and needs model access.
 

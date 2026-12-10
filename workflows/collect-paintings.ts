@@ -5,13 +5,16 @@ import { blobEnabled, imagePath, readCatalogForWrite, writeCatalog, type Catalog
 import { curate, type CurationUsage } from "../lib/curate";
 import { isEditoriallyExcluded } from "../lib/editorial";
 import { prepareThumbnail } from "../lib/palette";
-import { MAX_BATCH, type Candidate, type Metadata } from "../lib/paintings";
+import { resolveReviewedSeed, type ApprovedImages } from "../lib/reviewed-seed";
+import { type Candidate, type Metadata } from "../lib/paintings";
 import { batchDecision, batchRemaining, confirmedFailed, publicationFor } from "../lib/schedule";
-import { collectCandidates, downloadPainting, fetchCandidate } from "../lib/sources";
+import { collectCandidates, downloadPainting } from "../lib/sources";
 
 export interface CollectOptions {
   /** A bounded list of source-qualified ids for an explicit one-off batch. */
   seed?: string[];
+  /** Exact source image URLs the reviewer approved for each seed ID. */
+  approvedImages?: ApprovedImages;
   /** Replace this week's reservation only if its run is confirmed failed. */
   retry?: boolean;
   /** One qualifying batch per UTC day until 100 visible works. */
@@ -25,7 +28,11 @@ export async function collectPaintings(day: string, options: CollectOptions = {}
   "use workflow";
   const plan = await prepareBatch(day, options);
   if (!plan?.runId) return { day, added: 0 };
-  const assets = await Promise.all(plan.candidates.filter(({ id }) => !isEditoriallyExcluded(id)).map((candidate) => storePainting(candidate)));
+  const review = options.approvedImages;
+  const assets = await Promise.all(plan.candidates
+    .filter(({ id, upstreamImage }) => !isEditoriallyExcluded(id)
+      && (review === undefined || review[id] === upstreamImage))
+    .map((candidate) => storePainting(candidate)));
   const usage = plan.usage ?? { model: null, calls: 0, images: 0, inputTokens: 0, outputTokens: 0 };
   return await publishBatch(plan.day, plan.runId, assets.flatMap((asset) => asset ? [asset] : []), usage);
 }
@@ -48,6 +55,7 @@ async function prepareBatch(day: string, options: CollectOptions) {
   const runId = getWorkflowMetadata().workflowRunId;
   const oneOff = Boolean(options.seed?.length);
   const catchUp = options.catchUp === true;
+  if (options.approvedImages !== undefined && !oneOff) throw new Error("Image pins require an explicit seed");
   if (oneOff && catchUp) throw new Error("Cannot combine explicit seeds and catch-up");
 
   const { catalog, etag } = await readCatalogForWrite();
@@ -73,8 +81,7 @@ async function prepareBatch(day: string, options: CollectOptions) {
 
   const ids = new Set(catalog.paintings.map((item) => item.id));
   const pool = oneOff
-    ? (await Promise.all(options.seed!.slice(0, MAX_BATCH).filter((id) => !isEditoriallyExcluded(id)).map((id) => fetchCandidate(id))))
-      .flatMap((candidate) => candidate ? [candidate] : [])
+    ? await resolveReviewedSeed(options.seed!, options.approvedImages)
     : await collectCandidates(day);
   const source = pool.filter((candidate) => !ids.has(candidate.id) && !isEditoriallyExcluded(candidate.id));
 
