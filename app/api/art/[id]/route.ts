@@ -1,4 +1,5 @@
 import { get } from "@vercel/blob";
+import { isEditoriallyExcluded } from "../../../../lib/editorial";
 import { blobEnabled, imagePath, readStoredCatalog } from "../../../../lib/catalog";
 import { MAX_IMAGE_BYTES, PAINTING_ID } from "../../../../lib/paintings";
 
@@ -7,7 +8,7 @@ export const runtime = "nodejs";
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  if (!blobEnabled() || !PAINTING_ID.test(id)) return new Response("Not found", { status: 404 });
+  if (!blobEnabled() || !PAINTING_ID.test(id) || isEditoriallyExcluded(id)) return new Response("Not found", { status: 404 });
   try {
     // The app may serve catalog artwork, not arbitrary objects in the store.
     // Preview access is inherited from Vercel Deployment Protection.

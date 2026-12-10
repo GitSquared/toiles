@@ -1,10 +1,14 @@
 import type { Catalog } from "./catalog";
 import type { CurationUsage } from "./curate";
+import { isEditoriallyExcluded, visiblePaintings } from "./editorial";
 import { MAX_BATCH, MAX_PAINTINGS, type Metadata } from "./paintings";
 
+export const CATCH_UP_TARGET = 100;
+export const MAX_CATCH_UP_EMPTY_BATCHES = 4;
+type BatchOptions = { retry?: boolean; oneOff?: boolean; catchUp?: boolean };
+
 // Scheduled collection is idempotent for a UTC week. The week key is the Sunday
-// (00:00 UTC) that opens the week containing a day, so any retry or overlapping
-// call in the same week resolves to the same key.
+// (00:00 UTC) that opens the week containing a day.
 export function weekOf(day: string): string {
   const date = new Date(`${day}T00:00:00.000Z`);
   if (Number.isNaN(date.getTime())) throw new Error("Invalid collection day");
@@ -23,42 +27,60 @@ export type BatchDecision =
   | { action: "resume"; pending: NonNullable<Catalog["pending"]> }
   | { action: "inspect"; pending: NonNullable<Catalog["pending"]>; week: string; remaining: number }
   | { action: "bail"; reason: "owned" }
-  | { action: "skip"; reason: "week" | "full" }
+  | { action: "skip"; reason: "week" | "full" | "day" | "stalled" }
   | { action: "claim"; week: string; remaining: number };
 
-// Decide what a run should do before it touches a source or a model, using the
-// run id as the ownership fence.
-//
-// A successful week is terminal: once a batch has published, neither a
-// scheduled run nor a retry runs again for that week. A reservation this run
-// already made is resumed, so a step retry does not repeat discovery. A
-// reservation another run owns is never adopted: a scheduled run bails out
-// rather than repeating the winner's image work, and a retry only inspects it
-// so it can replace a run that is confirmed failed.
+export function batchRemaining(catalog: Catalog, catchUp?: boolean): number {
+  return Math.max(0, Math.min(
+    MAX_BATCH,
+    MAX_PAINTINGS - catalog.paintings.length,
+    catchUp ? CATCH_UP_TARGET - visiblePaintings(catalog.paintings).length : MAX_PAINTINGS,
+  ));
+}
+
+export function catchUpStopReason(catalog: Catalog, day: string): "full" | "stalled" | "day" | null {
+  if (batchRemaining(catalog, true) < 1) return "full";
+  if (catalog.catchUp && catalog.catchUp.emptyStreak >= MAX_CATCH_UP_EMPTY_BATCHES) return "stalled";
+  if (catalog.catchUp && catalog.catchUp.day >= day) return "day";
+  return null;
+}
+
+// Check budget and cadence before sources or the model are touched. All modes
+// share one pending slot. A different day is not permission to steal from a
+// still-running workflow; a later run may reclaim a confirmed failed owner.
 export function batchDecision(
   catalog: Catalog,
   day: string,
   runId: string,
-  options: { retry?: boolean; oneOff?: boolean } = {},
+  options: BatchOptions = {},
 ): BatchDecision {
   const week = weekOf(day);
-  const lastWeek = catalog.lastCollectedWeek
-    ?? (catalog.lastCollectedDay ? weekOf(catalog.lastCollectedDay) : null);
-  if (!options.oneOff && lastWeek && lastWeek >= week) return { action: "skip", reason: "week" };
+  const lastWeek = catalog.lastCollectedWeek === undefined
+    ? (catalog.lastCollectedDay ? weekOf(catalog.lastCollectedDay) : null)
+    : catalog.lastCollectedWeek;
+  if (!options.oneOff && !options.catchUp && lastWeek && lastWeek >= week) {
+    return { action: "skip", reason: "week" };
+  }
+  if (options.catchUp) {
+    const reason = catchUpStopReason(catalog, day);
+    if (reason) return { action: "skip", reason };
+  }
+  const remaining = batchRemaining(catalog, options.catchUp);
+  if (remaining < 1) return { action: "skip", reason: "full" };
 
   const pending = catalog.pending;
-  if (pending && weekOf(pending.day) === week) {
+  if (pending) {
     if (pending.runId === runId) return { action: "resume", pending };
-    const remaining = Math.min(MAX_BATCH, MAX_PAINTINGS - catalog.paintings.length);
-    if (options.retry || options.oneOff) {
-      if (remaining < 1) return { action: "skip", reason: "full" };
-      return { action: "inspect", pending, week, remaining };
+    if (options.retry || options.oneOff || pending.day < day) {
+      // Only a legacy unowned marker from an earlier week can be superseded
+      // without querying a workflow; no older workflow can own that marker.
+      if (pending.runId || weekOf(pending.day) >= week) {
+        return { action: "inspect", pending, week, remaining };
+      }
+    } else {
+      return { action: "bail", reason: "owned" };
     }
-    return { action: "bail", reason: "owned" };
   }
-
-  const remaining = Math.min(MAX_BATCH, MAX_PAINTINGS - catalog.paintings.length);
-  if (remaining < 1) return { action: "skip", reason: "full" };
   return { action: "claim", week, remaining };
 }
 
@@ -69,9 +91,8 @@ export interface PublicationInput {
   usage: CurationUsage;
 }
 
-// Fold a finished batch into the catalog. The reservation identity is checked
-// exactly: a run that lost its reservation to a replacement on the same day
-// must not publish the batch it still holds in memory.
+// A run that lost its reservation must never publish the batch it still has
+// in memory. Apply exclusions again here in case a batch was already planned.
 export function publicationFor(
   catalog: Catalog,
   { day, runId, assets, usage }: PublicationInput,
@@ -81,16 +102,17 @@ export function publicationFor(
   const plan = new Set(pending.candidates.map((item) => item.id));
   const existing = new Set(catalog.paintings.map((item) => item.id));
   const additions = assets
-    .filter((item) => plan.has(item.id) && !existing.has(item.id))
-    .slice(0, MAX_PAINTINGS - catalog.paintings.length);
-  // A one-off batch carries no week, so it leaves the week mark as it was.
-  const week = pending.week ?? catalog.lastCollectedWeek ?? null;
+    .filter((item) => plan.has(item.id) && !existing.has(item.id) && !isEditoriallyExcluded(item.id))
+    .slice(0, batchRemaining(catalog, pending.catchUp));
   return {
     catalog: {
       ...catalog,
       paintings: [...additions, ...catalog.paintings],
-      lastCollectedDay: day,
-      lastCollectedWeek: week,
+      // An explicit seed or catch-up is not a weekly collection.
+      ...(pending.week ? { lastCollectedDay: day, lastCollectedWeek: pending.week } : {}),
+      ...(pending.catchUp
+        ? { catchUp: { day, emptyStreak: additions.length ? 0 : (catalog.catchUp?.emptyStreak ?? 0) + 1 } }
+        : {}),
       pending: null,
       lastRun: { day, added: additions.length, ...usage },
     },

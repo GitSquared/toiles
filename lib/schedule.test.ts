@@ -5,7 +5,7 @@ import { test } from "node:test";
 import type { Catalog } from "./catalog";
 import type { CurationUsage } from "./curate";
 import { MAX_BATCH, MAX_PAINTINGS, type Candidate, type Metadata } from "./paintings";
-import { batchDecision, confirmedFailed, publicationFor, weekOf } from "./schedule";
+import { CATCH_UP_TARGET, MAX_CATCH_UP_EMPTY_BATCHES, batchDecision, confirmedFailed, publicationFor, weekOf } from "./schedule";
 
 function makeCatalog(overrides: Partial<Catalog> = {}): Catalog {
   return {
@@ -121,4 +121,69 @@ test("the shared cap is fifteen even with room for more, and the ceiling stops t
   assert.deepEqual(batchDecision(makeCatalog({ paintings: fullCeiling }), "2026-12-13", "run-a"), { action: "skip", reason: "full" });
   const nearlyFull = batchDecision(makeCatalog({ paintings: fullCeiling.slice(0, MAX_PAINTINGS - 3) }), "2026-12-13", "run-a");
   assert.deepEqual(nearlyFull, { action: "claim", week: "2026-12-13", remaining: 3 });
+});
+
+test("catch-up counts visible works, tops out at 100 and keeps the separate weekly job", () => {
+  const day = "2026-12-13";
+  const catchUp = { catchUp: true };
+  const lastCollectedWeek = day;
+  const paintings = [...fullCeiling.slice(0, CATCH_UP_TARGET - 1), { ...metadata, id: "cma-147016" }];
+  const catalog = makeCatalog({ paintings, lastCollectedWeek });
+  assert.deepEqual(batchDecision(catalog, day, "run-a", catchUp), { action: "claim", week: day, remaining: 1 });
+  assert.deepEqual(batchDecision(
+    { ...catalog, paintings: [...paintings, metadata] }, day, "run-a", catchUp,
+  ), { action: "skip", reason: "full" });
+  assert.equal(batchDecision({ ...catalog, paintings: [...paintings, metadata] }, "2026-12-20", "run-b").action, "claim");
+});
+
+test("the 100 ceiling is checked again at publication; old plans cannot re-add a declined work", () => {
+  const day = "2026-12-13";
+  const runId = "run-a";
+  const rejected = { ...candidate, id: "met-439343" };
+  const other = { ...candidate, id: "cma-171297" };
+  const catalog = makeCatalog({
+    paintings: fullCeiling.slice(0, CATCH_UP_TARGET - 1),
+    pending: { day, runId, catchUp: true, candidates: [rejected, candidate, other] },
+  });
+  const outcome = publicationFor(catalog, { day, runId, assets: [rejected, metadata, other], usage });
+  assert.equal(outcome?.added, 1);
+  assert.equal(outcome?.catalog.paintings[0].id, metadata.id);
+  assert.equal(outcome?.catalog.lastCollectedWeek, null);
+  assert.equal(outcome?.catalog.lastCollectedDay, null);
+  assert.deepEqual(outcome?.catalog.catchUp, { day, emptyStreak: 0 });
+  assert.deepEqual(batchDecision(outcome!.catalog, day, "same-day", { catchUp: true }), { action: "skip", reason: "full" });
+  assert.deepEqual(batchDecision({
+    ...outcome!.catalog, paintings: catalog.paintings,
+  }, day, "same-day", { catchUp: true }), { action: "skip", reason: "day" });
+});
+
+test("empty catch-up attempts stop after four days without suppressing the ordinary weekly run", () => {
+  const day = "2026-12-13";
+  const runId = "run-a";
+  const catalog = makeCatalog({
+    catchUp: { day: "2026-12-12", emptyStreak: MAX_CATCH_UP_EMPTY_BATCHES - 1 },
+    pending: { day, runId, catchUp: true, candidates: [] },
+  });
+  const outcome = publicationFor(catalog, { day, runId, assets: [], usage })!;
+  assert.deepEqual(outcome.catalog.catchUp, { day, emptyStreak: MAX_CATCH_UP_EMPTY_BATCHES });
+  assert.deepEqual(batchDecision(outcome.catalog, "2026-12-14", "run-b", { catchUp: true }), { action: "skip", reason: "stalled" });
+  assert.equal(batchDecision(outcome.catalog, day, "run-b").action, "claim");
+});
+
+test("weekly, seed and catch-up runs cannot steal another day's in-flight reservation", () => {
+  const pending = { day: "2026-12-12", runId: "run-a", candidates: [] };
+  const catalog = makeCatalog({ pending });
+  for (const options of [{}, { oneOff: true }, { catchUp: true }]) {
+    const decision = batchDecision(catalog, "2026-12-13", "run-b", options);
+    assert.equal(decision.action, "inspect");
+    assert.equal(confirmedFailed("running"), false);
+  }
+  assert.deepEqual(batchDecision(catalog, pending.day, "run-b", { catchUp: true }), { action: "bail", reason: "owned" });
+});
+
+test("legacy weekly dedup uses the last day only when the explicit week is absent", () => {
+  const day = "2026-12-13";
+  assert.deepEqual(batchDecision(makeCatalog({ lastCollectedDay: day, lastCollectedWeek: undefined }), day, "run-a"),
+    { action: "skip", reason: "week" });
+  assert.equal(batchDecision(makeCatalog({ lastCollectedDay: day, lastCollectedWeek: null }), day, "run-a").action, "claim");
 });
