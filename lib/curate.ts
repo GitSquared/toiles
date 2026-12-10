@@ -16,10 +16,8 @@ export const ALTERNATE_CURATOR_MODEL = "google/gemini-3.1-flash-lite";
 
 // A conservative landscape gate with two parts: shape and subject. A wide,
 // non-square image is a wallpaper shape, not evidence that a work depicts a
-// landscape, so the shape alone never qualifies a work. The deterministic path
-// also needs the museum's own words to say it is a landscape; the model path
-// may judge an unknown subject from the image but never overrides a people-first
-// source. Anything unknown is left for the model or skipped.
+// landscape, so only the visual ranker decides aesthetic fit. It may inspect
+// unknown subjects but may not override a people-first source.
 export const LANDSCAPE_MIN_RATIO = 1.1;
 export function hasLandscapeShape(value: { width: number | null; height: number | null }): boolean {
   const { width, height } = value;
@@ -30,12 +28,6 @@ export function hasLandscapeShape(value: { width: number | null; height: number 
 /** The model may see a wide work that is not people-first. */
 export function eligibleForModel(candidate: Candidate): boolean {
   return hasLandscapeShape(candidate) && candidate.subject !== "people";
-}
-
-/** Without a model, only a source-confirmed landscape qualifies. */
-export function qualifiesDeterministically(candidate: Candidate): boolean {
-  return hasLandscapeShape(candidate) && candidate.subject === "landscape"
-    && !/\b(?:harbou?r|quay|cityscapes?|skyline|street|waterfront)\b/i.test(candidate.title);
 }
 
 export interface CurationUsage {
@@ -123,8 +115,7 @@ async function prepareShortlist(candidates: Candidate[], load: ThumbnailLoader) 
         height: candidate.height ?? thumbnail.height,
       };
     } catch {
-      // An unreadable thumbnail leaves the label to the store step and keeps the
-      // work out of the model's batch.
+      // No decoded thumbnail means no visual decision is possible.
       console.warn("Toiles could not prepare a curator thumbnail", candidate.id);
       return candidate;
     }
@@ -133,7 +124,13 @@ async function prepareShortlist(candidates: Candidate[], load: ThumbnailLoader) 
 }
 
 export function gatewayAvailable() {
-  return Boolean(process.env.VERCEL || process.env.AI_GATEWAY_API_KEY);
+  // Vercel supplies deployment identity in the request context. Let the
+  // Gateway SDK authenticate it on the actual model request.
+  return Boolean(process.env.VERCEL || process.env.AI_GATEWAY_API_KEY?.trim());
+}
+
+export function requireCuratorGateway() {
+  if (!gatewayAvailable()) throw new Error("Curator AI Gateway credentials are unavailable");
 }
 
 // The default ranker sends one bounded batch of low-res thumbnails through the
@@ -171,35 +168,13 @@ async function gatewayRanker({ shortlist, thumbnails, count, model, rubric = TAS
 // Trust the model's order, but only for works the adapter already accepted and
 // the gate accepted. The model's answer is final: a short list stays short.
 function resolvePicks(gated: Candidate[], ids: string[], count: number): Candidate[] {
+  const valid = response.safeParse({ picks: ids });
   const eligible = new Map(gated.map((item) => [item.id, item]));
-  const picked: Candidate[] = [];
-  const seen = new Set<string>();
-  for (const id of ids) {
-    const candidate = eligible.get(id);
-    if (candidate && !seen.has(id)) { picked.push(candidate); seen.add(id); }
-    if (picked.length >= count) break;
+  if (!valid.success || ids.length > count || new Set(ids).size !== ids.length
+    || ids.some((id) => !eligible.has(id))) {
+    throw new Error("Curator returned an invalid painting selection");
   }
-  return picked;
-}
-
-// The no-model path: take the best gated works, and when it can, include both
-// palettes by replacing a same-tone pick with the best opposite-tone work. It
-// never reaches past the gate and may return fewer than the cap.
-function selectDeterministic(gated: Candidate[], count: number): Candidate[] {
-  const picked = gated.slice(0, count);
-  if (count < 2 || picked.length < 2) return picked;
-  const light = picked.some((item) => item.palette === "light");
-  const dark = picked.some((item) => item.palette === "dark");
-  if (light && dark) return picked;
-  const missing = light ? "dark" : "light";
-  const replacement = gated.find((item) => item.palette === missing && !picked.includes(item));
-  if (!replacement) return picked;
-  const majority = light ? "light" : "dark";
-  const index = picked.map((item) => item.palette === majority).lastIndexOf(true);
-  if (index < 0) return picked;
-  const next = picked.slice();
-  next[index] = replacement;
-  return next;
+  return ids.map((id) => eligible.get(id)!);
 }
 
 export async function curate(
@@ -207,30 +182,16 @@ export async function curate(
   count: number,
   options: CurateOptions = {},
 ): Promise<CurationResult> {
-  if (count < 1) return { selected: [], usage: emptyUsage(null) };
+  if (!options.rank) requireCuratorGateway();
+  const model = options.model ?? process.env.TOILES_CURATOR_MODEL ?? DEFAULT_CURATOR_MODEL;
+  if (count < 1) return { selected: [], usage: emptyUsage(model) };
   const load = options.loadThumbnail ?? loadThumbnailFromSource;
   const { shortlist, thumbnails } = await prepareShortlist(candidates, load);
-  // Shape is required of everyone; subject splits the two paths. If nothing
-  // clears the deterministic gate the batch is empty rather than padded.
-  const deterministic = shortlist.filter(qualifiesDeterministically);
   const modelPool = shortlist.filter((candidate) => eligibleForModel(candidate) && thumbnails.has(candidate.id));
 
-  const model = options.model ?? process.env.TOILES_CURATOR_MODEL ?? DEFAULT_CURATOR_MODEL;
-  let usage = emptyUsage(null);
-  let selected: Candidate[] | null = null;
-  const rank = options.rank ?? (gatewayAvailable() ? gatewayRanker : null);
-  if (rank && modelPool.length) {
-    try {
-      const ranked = await rank({ shortlist: modelPool, thumbnails, count, model });
-      usage = ranked.usage;
-      selected = resolvePicks(modelPool, ranked.ids, count);
-    } catch {
-      // The model was unavailable, not decisive: fall back deterministically.
-      console.warn("Toiles curator unavailable; using deterministic museum selection");
-    }
-  }
-  if (selected === null) selected = selectDeterministic(deterministic, count);
-  return { selected, usage };
+  if (!modelPool.length) return { selected: [], usage: emptyUsage(model) };
+  const ranked = await (options.rank ?? gatewayRanker)({ shortlist: modelPool, thumbnails, count, model });
+  return { selected: resolvePicks(modelPool, ranked.ids, count), usage: ranked.usage };
 }
 
 // A small, fixed comparison between the default curator candidate and the
@@ -241,6 +202,7 @@ export async function compareCurators(
   count: number,
   options: { loadThumbnail?: ThumbnailLoader; rank?: VisualRanker; rubric?: string } = {},
 ): Promise<Array<{ model: string; ids: string[]; usage: CurationUsage }>> {
+  if (!options.rank) requireCuratorGateway();
   const load = options.loadThumbnail ?? loadThumbnailFromSource;
   const { shortlist, thumbnails } = await prepareShortlist(candidates, load);
   const modelPool = shortlist.filter((candidate) => eligibleForModel(candidate) && thumbnails.has(candidate.id));

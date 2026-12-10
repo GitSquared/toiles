@@ -12,6 +12,9 @@ export const runtime = "nodejs";
 
 async function dispatch(operation: PaintingOperation) {
   if ("error" in operation) return new Response(operation.error, { status: 400 });
+  if (operation.task !== "labels" && !gatewayAvailable()) {
+    return new Response("Curator model access is not configured", { status: 503 });
+  }
   switch (operation.task) {
     case "propose": {
       const run = await start(proposePaintings, [operation.day]);
@@ -22,7 +25,6 @@ async function dispatch(operation: PaintingOperation) {
       return Response.json({ accepted: true, task: "labels", runId: run.runId }, { status: 202 });
     }
     case "compare": {
-      if (!gatewayAvailable()) return new Response("Curator model access is not configured", { status: 503 });
       const run = await start(compareCuratorsForDay, [operation.day]);
       return Response.json({ accepted: true, task: "compare", runId: run.runId }, { status: 202 });
     }

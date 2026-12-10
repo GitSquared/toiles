@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { fixturePaintings } from "../data/paintings";
-import { readCatalog, readCatalogForWrite, withPaletteLabels, writeCatalog, catalogSchema, type Catalog } from "./catalog";
+import { readCatalog, readCatalogForWrite, releaseUnfilledReservation, withPaletteLabels, writeCatalog, catalogSchema, type Catalog } from "./catalog";
 import { MAX_BATCH, MAX_PAINTINGS } from "./paintings";
 
 test("without Blob credentials the gallery serves the open sample catalog", async () => {
@@ -165,4 +165,35 @@ test("the label backfill is non-destructive: it only adds missing palettes", () 
   assert.equal(labeled[1].palette, "light");
   assert.equal(labeled[2].palette, undefined);
   assert.equal(labeled[0].sourceUrl, existing[0].sourceUrl);
+});
+
+test("failed ranking releases only the still-unfilled reservation owned by that run", async () => {
+  const day = "2026-12-10";
+  const stopped = { day, runId: "ranking-a", filled: false, candidates: [] };
+  const existing: Catalog = {
+    version: 1, paintings: [], pending: stopped, lastCollectedDay: "2026-12-09",
+  };
+  const competitor: Catalog = {
+    ...existing, pending: { ...stopped, runId: "ranking-b" },
+  };
+  const calls: Array<{ catalog: Catalog; etag: string | null }> = [];
+  let reads = 0;
+  await releaseUnfilledReservation(day, "ranking-a", {
+    read: async () => (++reads === 1 ? { catalog: existing, etag: "old" } : { catalog: competitor, etag: "new" }),
+    write: async (catalog, etag) => { calls.push({ catalog, etag }); return false; },
+  });
+  assert.deepEqual(calls, [{ catalog: { ...existing, pending: null }, etag: "old" }]);
+  assert.equal(competitor.pending?.runId, "ranking-b");
+  await releaseUnfilledReservation(day, "ranking-a", {
+    read: async () => ({ catalog: existing, etag: "old" }),
+    write: async (catalog, etag) => {
+      assert.deepEqual(catalog, { ...existing, pending: null });
+      assert.equal(etag, "old");
+      return true;
+    },
+  });
+  await releaseUnfilledReservation(day, "ranking-a", {
+    read: async () => ({ catalog: { ...existing, pending: { ...stopped, filled: true } }, etag: "new" }),
+    write: async () => { throw new Error("must not release a filled reservation"); },
+  });
 });

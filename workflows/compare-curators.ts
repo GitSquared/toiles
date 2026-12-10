@@ -1,4 +1,5 @@
-import { compareCurators } from "../lib/curate";
+import { FatalError } from "workflow";
+import { compareCurators, gatewayAvailable } from "../lib/curate";
 import { MAX_BATCH, type Candidate } from "../lib/paintings";
 import { collectCandidates, fetchCandidate } from "../lib/sources";
 
@@ -22,6 +23,7 @@ export async function compareCuratorsForDay(day: string, ids?: string[]) {
 
 async function runComparison(day: string, ids?: string[]) {
   "use step";
+  if (!gatewayAvailable()) throw new FatalError("Curator AI Gateway credentials are unavailable");
   if (!ids?.length) {
     return { day, results: await compareCurators(await collectCandidates(day), 4) };
   }

@@ -86,3 +86,15 @@ test("the proposal returns the full rank up to fifteen without padding sparse ba
   });
   assert.equal(sparse.candidates.length, 4);
 });
+
+test("a failed curator never becomes a proposed fallback batch", async () => {
+  const existing = catalog(3);
+  const snapshot = JSON.stringify(existing);
+  const error = new Error("Gateway rank failed");
+  await assert.rejects(buildPaintingProposal(day, {
+    readCatalog: async () => ({ catalog: existing }),
+    collect: async () => [art(100)],
+    curate: async () => { throw error; },
+  }), (reason) => reason === error);
+  assert.equal(JSON.stringify(existing), snapshot);
+});
