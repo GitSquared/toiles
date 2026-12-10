@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { filterHref, galleryParams, paintingHref } from "../lib/gallery-filter";
 import { GALLERY_PAGE_SIZE, type GalleryPage } from "../lib/gallery-page";
+import { blurPlaceholder } from "../lib/painting-blurhash";
 import type { Painting } from "../lib/paintings";
 import { GallerySkeleton } from "./gallery-skeleton";
 import { SourceFilterBar } from "./source-filter";
@@ -31,10 +32,15 @@ function sourceLink(url: string): string | undefined {
   return undefined;
 }
 
-function ArtworkImage({ src, priority = false }: { src: string; priority?: boolean }) {
+function ArtworkImage({ src, priority = false, painting }: { src: string; priority?: boolean; painting: Painting }) {
   const [unavailable, setUnavailable] = useState(false);
+  const placeholder = blurPlaceholder(painting.blurHash);
   return unavailable ? (
     <span className="missing-image">Image unavailable</span>
+  ) : placeholder && painting.width && painting.height ? (
+    <Image unoptimized src={src} width={painting.width} height={painting.height} alt=""
+      loading={priority ? "eager" : "lazy"} placeholder="blur" blurDataURL={placeholder}
+      onError={() => setUnavailable(true)} />
   ) : (
     // Saved catalog URLs may be private app routes or approved museum URLs.
     // Avoid having the Next.js optimizer fetch arbitrary catalog hosts.
@@ -51,11 +57,14 @@ function PaintingPreview({ painting, position }: { painting: Painting; position:
   const [optimizedFailed, setOptimizedFailed] = useState(false);
   const localOriginal = `/api/art/${painting.id}`;
   if (optimizedFailed || painting.imageUrl !== localOriginal) {
-    return <ArtworkImage src={painting.thumbnailUrl || painting.imageUrl} priority={position < 3} />;
+    return <ArtworkImage src={painting.thumbnailUrl || painting.imageUrl} painting={painting} priority={position < 3} />;
   }
+  const placeholder = blurPlaceholder(painting.blurHash);
   return (
     <Image
       src={localOriginal}
+      placeholder={placeholder ? "blur" : "empty"}
+      blurDataURL={placeholder}
       alt=""
       fill
       sizes={PREVIEW_SIZES}
@@ -255,7 +264,7 @@ export function Gallery({
 
             <figure className="viewer-figure">
               <div className="viewer-image">
-                <ArtworkImage key={selected.imageUrl} src={selected.imageUrl} priority />
+                <ArtworkImage key={selected.imageUrl} src={selected.imageUrl} painting={selected} priority />
               </div>
               <figcaption className="viewer-caption">
                 <div>

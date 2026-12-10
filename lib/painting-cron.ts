@@ -8,6 +8,7 @@ export type PaintingOperation =
   | { task: "propose"; day: string; mode?: ProposalMode }
   | { task: "compare"; day: string }
   | { task: "labels" }
+  | { task: "blurhash" }
   | { task: "publish"; day: string; seed: string[]; approvedImages: ApprovedImages; retry: boolean; cruise?: true }
   | { error: string };
 
@@ -19,6 +20,7 @@ export function planPaintingOperation(method: "GET" | "POST", today: string, val
 
   const body = value as { task?: unknown; seed?: unknown; approvedImages?: unknown; retry?: unknown; day?: unknown; mode?: unknown };
   if (body.task === "labels") return { task: "labels" };
+  if (body.task === "blurhash") return { task: "blurhash" };
   if (body.task !== undefined && body.task !== "propose" && body.task !== "compare") {
     return { error: "Unknown painting task" };
   }

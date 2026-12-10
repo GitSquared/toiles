@@ -111,6 +111,7 @@ async function prepareShortlist(candidates: Candidate[], load: ThumbnailLoader) 
       return {
         ...candidate,
         palette: thumbnail.palette,
+        blurHash: thumbnail.blurHash,
         width: candidate.width ?? thumbnail.width,
         height: candidate.height ?? thumbnail.height,
       };

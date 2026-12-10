@@ -4,12 +4,13 @@ import { getRun } from "workflow/api";
 import { blobEnabled, imagePath, readCatalogForWrite, releaseUnfilledReservation, writeCatalog, type Catalog } from "../lib/catalog";
 import { curate, gatewayAvailable, type CurationResult, type CurationUsage } from "../lib/curate";
 import { isEditoriallyExcluded } from "../lib/editorial";
-import { prepareThumbnail } from "../lib/palette";
+import { blurHashFromJpeg, prepareThumbnail } from "../lib/palette";
 import { resolveReviewedSeed, type ApprovedImages } from "../lib/reviewed-seed";
-import { type Candidate, type Metadata } from "../lib/paintings";
+import { MAX_IMAGE_BYTES, type Candidate, type Metadata } from "../lib/paintings";
 import { curateWeekly } from "../lib/proposals";
 import { batchDecision, batchRemaining, confirmedFailed, publicationFor } from "../lib/schedule";
 import { collectCandidates, downloadPainting } from "../lib/sources";
+import { readLimited } from "../lib/sources/source";
 
 export interface CollectOptions {
   /** The authenticated Sunday cron: strict visual curation without an operator seed. */
@@ -151,16 +152,21 @@ async function storePainting(candidate: Candidate): Promise<Metadata | null> {
       await existing?.stream?.cancel();
       throw error;
     }
-    await existing.stream.cancel();
+    // A prior attempt may have stored different bytes at the immutable path.
+    const { blurHash: _upstreamHash, ...rest } = metadata;
+    const stored = await readLimited(new Response(existing.stream), MAX_IMAGE_BYTES).catch(() => null);
+    const blurHash = stored && blurHashFromJpeg(stored);
+    return blurHash ? { ...rest, blurHash } : rest;
   }
   // The thumbnail pass usually labelled the work. If it did not, label from the
   // stored asset rather than leaving the collection without a light/dark side.
-  if (metadata.palette && metadata.width != null && metadata.height != null) return metadata;
+  if (metadata.blurHash && metadata.palette && metadata.width != null && metadata.height != null) return metadata;
   const tone = prepareThumbnail(bytes);
   if (!tone) return metadata;
   return {
     ...metadata,
     palette: metadata.palette ?? tone.palette,
+    blurHash: metadata.blurHash ?? tone.blurHash,
     width: metadata.width ?? tone.width,
     height: metadata.height ?? tone.height,
   };
