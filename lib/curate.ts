@@ -9,8 +9,10 @@ import { TASTE_RUBRIC } from "./taste";
 // already passed a source adapter enter this list.
 const SHORTLIST_LIMIT = MAX_BATCH;
 
-export const DEFAULT_CURATOR_MODEL = "google/gemini-3.1-flash-lite";
-export const ALTERNATE_CURATOR_MODEL = "google/gemini-2.5-flash-lite";
+// Fixed-set preview: 2.5 + revised rubric selected six suitable works with
+// no misses; 3.1 picked five with no misses at roughly 9x estimated token cost.
+export const DEFAULT_CURATOR_MODEL = "google/gemini-2.5-flash-lite";
+export const ALTERNATE_CURATOR_MODEL = "google/gemini-3.1-flash-lite";
 
 // A conservative landscape gate with two parts: shape and subject. A wide,
 // non-square image is a wallpaper shape, not evidence that a work depicts a

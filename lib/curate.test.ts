@@ -220,7 +220,7 @@ test("the curator comparison runs both models on one fixed shortlist", async () 
     return { ids: shortlist.map((item) => item.id), usage: { model, calls: 1, images: shortlist.length, inputTokens: 0, outputTokens: 0 } };
   };
   const results = await compareCurators(candidates, 2, { loadThumbnail: loader(), rank });
-  assert.deepEqual(models, ["google/gemini-3.1-flash-lite", "google/gemini-2.5-flash-lite"]);
+  assert.deepEqual(models, ["google/gemini-2.5-flash-lite", "google/gemini-3.1-flash-lite"]);
   assert.deepEqual(results.map((result) => result.model), models);
 });
 
