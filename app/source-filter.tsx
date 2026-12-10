@@ -1,17 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   ALL_SOURCES,
-  activeSource,
   filterHref,
-  filterPaintings,
-  sourceFacets,
+  type SourceFacet,
 } from "../lib/gallery-filter";
 import { MUSEUM_MARKS, museumInitials } from "../lib/museum-marks";
-import type { Painting } from "../lib/paintings";
 
 // A small round badge for a source. Only a museum-hosted icon listed in
 // MUSEUM_MARKS is ever requested; if it is missing, slow or fails to load, the
@@ -41,11 +37,10 @@ function MuseumMark({ sourceId, name }: { sourceId: string; name: string }) {
   );
 }
 
-export function SourceFilterBar({ paintings }: { paintings: Painting[] }) {
-  const queried = useSearchParams().get("source");
-  const facets = sourceFacets(paintings);
+export function SourceFilterBar({
+  facets, current, total,
+}: { facets: SourceFacet[]; current: string; total: number }) {
   if (facets.length === 0) return null;
-  const current = activeSource(queried, facets);
 
   return (
     <nav className="filters" aria-label="Filter paintings by museum">
@@ -58,7 +53,7 @@ export function SourceFilterBar({ paintings }: { paintings: Painting[] }) {
           >
             <span className="museum-mark" aria-hidden="true">✦</span>
             <span className="filter-name">All sources</span>
-            <span className="filter-count">{paintings.length}</span>
+            <span className="filter-count">{total}</span>
           </Link>
         </li>
         {facets.map((facet) => (
@@ -76,19 +71,5 @@ export function SourceFilterBar({ paintings }: { paintings: Painting[] }) {
         ))}
       </ul>
     </nav>
-  );
-}
-
-// The count follows the same query state as the filter, so it always describes
-// what is actually on the walls.
-export function CollectionCount({ paintings }: { paintings: Painting[] }) {
-  const queried = useSearchParams().get("source");
-  const facets = sourceFacets(paintings);
-  const visible = filterPaintings(paintings, activeSource(queried, facets)).length;
-  if (visible === 0) return null;
-  return (
-    <p className="eyebrow collection-count">
-      {visible} {visible === 1 ? "painting" : "paintings"}
-    </p>
   );
 }

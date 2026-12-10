@@ -27,10 +27,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   };
 }
 
-export default async function PaintingPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PaintingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ source?: string | string[] }> }) {
   const { id } = await params;
   const painting = await loadPainting(id);
   if (!painting) notFound();
-  const { paintings, unavailable } = await loadCatalog();
-  return <Collection paintings={paintings} unavailable={unavailable} selectedId={painting.id} />;
+  const [{ paintings, unavailable }, { source }] = await Promise.all([loadCatalog(), searchParams]);
+  return <Collection paintings={paintings} queried={typeof source === "string" ? source : undefined} unavailable={unavailable} selected={painting} />;
 }

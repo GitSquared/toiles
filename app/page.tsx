@@ -3,7 +3,7 @@ import { Collection } from "./collection";
 
 export const dynamic = "force-dynamic";
 
-export default async function HomePage() {
-  const { paintings, unavailable } = await readCatalogState();
-  return <Collection paintings={paintings} unavailable={unavailable} />;
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ source?: string | string[] }> }) {
+  const [{ paintings, unavailable }, { source }] = await Promise.all([readCatalogState(), searchParams]);
+  return <Collection paintings={paintings} queried={typeof source === "string" ? source : undefined} unavailable={unavailable} />;
 }
