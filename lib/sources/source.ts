@@ -10,7 +10,8 @@
 // the same id even after a re-collection.
 import type { Candidate } from "../paintings";
 
-export type SourceId = "cma" | "met" | "nga" | "rijks" | "staedel" | "wellcome";
+export type SourceId = "cma" | "met" | "nga" | "rijks" | "staedel" | "wellcome" | "nms";
+export const COMMONS_AGENT = "Toiles/0.1 (art catalog; https://github.com/GitSquared)";
 export const OPEN_LICENSES = ["CC0", "Public Domain Mark 1.0"] as const;
 export type OpenLicense = typeof OPEN_LICENSES[number];
 
@@ -146,6 +147,24 @@ export const SOURCES: Record<SourceId, SourceRules> = {
         && plain(url);
     },
   },
+  nms: {
+    id: "nms",
+    sourceName: "Nationalmuseum Stockholm",
+    licenses: ["Public Domain Mark 1.0"],
+    sourcePage: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://collection.nationalmuseum.se"
+        && url.pathname === "/eMuseumPlus/" && !url.hash && !url.username && !url.password
+        && /^\?service=ExternalInterface&module=collection&objectId=[1-9][0-9]{0,11}&viewType=detailView$/.test(url.search);
+    },
+    imageUrl: (value) => {
+      const url = parse(value);
+      if (!url || !["https://thumb.wikimedia.org", "https://upload.wikimedia.org"].includes(url.origin)
+        || !plain(url) || /%(?:2f|5c)/i.test(url.pathname)) return false;
+      const match = /^\/wikipedia\/commons\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/([^/]+_-_Nationalmuseum_-_[1-9][0-9]{0,11}\.tif)\/lossy-page1-1280px-([^/]+)\.jpg$/.exec(url.pathname);
+      return !!match && match[1] === match[2];
+    },
+  },
 };
 
 export function sourceForId(id: string): SourceRules | null {
@@ -175,9 +194,10 @@ export function dimension(value: unknown) {
 export async function fetchSourceJson(
   url: URL,
   media: "application/json" | "application/ld+json" = "application/json",
+  userAgent?: string,
 ): Promise<unknown> {
   const response = await fetch(url, {
-    headers: { Accept: media }, signal: AbortSignal.timeout(10_000), redirect: "error",
+    headers: { Accept: media, ...(userAgent ? { "User-Agent": userAgent } : {}) }, signal: AbortSignal.timeout(10_000), redirect: "error",
   });
   const type = response.headers.get("content-type")?.split(";", 1)[0].trim();
   if (type !== media && !(media === "application/json" && type === "application/ld+json")) {

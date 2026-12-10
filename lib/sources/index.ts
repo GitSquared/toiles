@@ -5,11 +5,12 @@ import { nga } from "./nga";
 import { rijks } from "./rijks";
 import { staedel } from "./staedel";
 import { wellcome } from "./wellcome";
-import { readLimited, sourceForId, sourceImageAllowed, type SourceAdapter, type SourceId } from "./source";
+import { nationalmuseum } from "./nationalmuseum";
+import { COMMONS_AGENT, SOURCES, readLimited, sourceForId, sourceImageAllowed, type SourceAdapter, type SourceId } from "./source";
 
 export { SOURCES, sourceForId, sourceImageAllowed, type SourceAdapter, type SourceId } from "./source";
 
-export const ADAPTERS: readonly SourceAdapter[] = [cleveland, met, nga, rijks, staedel, wellcome];
+export const ADAPTERS: readonly SourceAdapter[] = [cleveland, met, nga, rijks, staedel, wellcome, nationalmuseum];
 
 export function adapterForId(id: string): SourceAdapter | null {
   const rules = sourceForId(id);
@@ -47,7 +48,10 @@ export async function fetchCandidate(id: string): Promise<Candidate | null> {
 
 export async function downloadPainting(url: string) {
   if (!sourceImageAllowed(url)) throw new Error("Unapproved museum image origin");
-  const response = await fetch(url, { signal: AbortSignal.timeout(12_000), redirect: "error" });
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(12_000), redirect: "error",
+    ...(SOURCES.nms.imageUrl(url) ? { headers: { "User-Agent": COMMONS_AGENT } } : {}),
+  });
   if (response.headers.get("content-type")?.split(";", 1)[0].trim() !== "image/jpeg") {
     throw new Error("Source asset was not a JPEG");
   }
