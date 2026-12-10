@@ -87,6 +87,7 @@ test("a source-qualified id is stable and maps to its adapter", () => {
 test("discovery is bounded, deduplicated and merges the configured sources", async (t) => {
   t.mock.method(globalThis, "fetch", async (input: URL | string) => {
     const url = input instanceof URL ? input : new URL(String(input));
+    if (url.origin === "https://data.rijksmuseum.nl") return Response.json({ orderedItems: [] });
     if (url.origin === "https://openaccess-api.clevelandart.org") {
       assert.equal(url.searchParams.get("cc0"), "1");
       assert.equal(url.searchParams.get("limit"), "24");

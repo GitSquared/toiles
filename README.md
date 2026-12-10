@@ -67,3 +67,13 @@ Review the generated JSON and run the test suite. Only this small metadata
 index is checked in; no image files or large exports are bundled. Discovery
 rotates bounded pages from the index, and ingestion still validates the
 museum JPEG and runs the normal Curator.
+
+### Rijksmuseum
+
+Discovery uses the museum's [keyless Linked Art Search](https://data.rijksmuseum.nl/docs/search)
+and resolves at most twelve painting records per run. It accepts only an
+explicit CC0 or Public Domain Mark notice on the exact image's digital
+carrier, never a license on the object metadata alone. The gallery keeps the
+two rights designations distinct and links to the official collection record.
+The adapter accepts only the publisher's documented IIIF image host and a
+fixed 1200-pixel JPEG variant; ordinary image validation still applies.

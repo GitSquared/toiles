@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { sourceForId } from "./sources/source";
+import { OPEN_LICENSES, sourceForId, type OpenLicense } from "./sources/source";
 
 // The gallery grows towards this ceiling, never past it.
 export const MAX_PAINTINGS = 120;
@@ -8,7 +8,7 @@ export const MAX_BATCH = 15;
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 // A work is identified by its source and the source's own id, so it keeps the
 // same identity across collection runs. See lib/sources/source.ts.
-export const PAINTING_ID = /^(cma|met|nga)-[1-9][0-9]{0,11}$/;
+export const PAINTING_ID = /^(cma|met|nga|rijks)-[1-9][0-9]{0,11}$/;
 
 const metadataFields = {
   id: z.string().regex(PAINTING_ID),
@@ -18,7 +18,7 @@ const metadataFields = {
   sourceName: z.string().min(1).max(120),
   sourceUrl: z.url(),
   creditLine: z.string().max(700).nullable(),
-  license: z.literal("CC0"),
+  license: z.enum(OPEN_LICENSES),
   width: z.number().int().positive().max(20_000).nullable(),
   height: z.number().int().positive().max(20_000).nullable(),
   // Museum evidence that the work is landscape-led, people-first or unknown.
@@ -33,7 +33,7 @@ const metadataFields = {
 // Rights and attribution come from the source, keyed off the id prefix. An id
 // that names no adapter, a source name that disagrees with it, or a page that
 // is not the shape that adapter documents is rejected.
-function checkSource(value: { id: string; sourceName: string; sourceUrl: string }, ctx: z.RefinementCtx) {
+function checkSource(value: { id: string; sourceName: string; sourceUrl: string; license: OpenLicense }, ctx: z.RefinementCtx) {
   const rules = sourceForId(value.id);
   if (!rules) {
     ctx.addIssue({ code: "custom", message: "Unknown artwork source", path: ["id"] });
@@ -41,6 +41,9 @@ function checkSource(value: { id: string; sourceName: string; sourceUrl: string 
   }
   if (rules.sourceName !== value.sourceName) {
     ctx.addIssue({ code: "custom", message: "Source name does not match the artwork id", path: ["sourceName"] });
+  }
+  if (!rules.licenses.includes(value.license)) {
+    ctx.addIssue({ code: "custom", message: "License is not approved for this source", path: ["license"] });
   }
   if (!rules.sourcePage(value.sourceUrl)) {
     ctx.addIssue({ code: "custom", message: "Source link is not an approved page", path: ["sourceUrl"] });
