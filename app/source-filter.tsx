@@ -7,31 +7,29 @@ import {
   filterHref,
   type SourceFacet,
 } from "../lib/gallery-filter";
-import { MUSEUM_MARKS, museumInitials } from "../lib/museum-marks";
+import { museumMark, museumInitials } from "../lib/museum-marks";
 
-// A small round badge for a source. Only a museum-hosted icon listed in
-// MUSEUM_MARKS is ever requested; if it is missing, slow or fails to load, the
-// accessible initials fallback shows instead. The badge is decorative because
-// the museum name sits beside it as real text.
+// The badge is decorative because the museum's full name sits beside it.
 function MuseumMark({ sourceId, name }: { sourceId: string; name: string }) {
-  const [failed, setFailed] = useState(false);
-  const iconUrl = MUSEUM_MARKS[sourceId]?.iconUrl;
+  const [image, setImage] = useState<"loading" | "ready" | "failed">("loading");
+  const mark = museumMark(sourceId);
+  const initials = mark?.monogram ?? museumInitials(name);
   return (
     <span className="museum-mark" aria-hidden="true">
-      {iconUrl && !failed ? (
+      {image !== "ready" && <span className="museum-monogram">{initials}</span>}
+      {mark?.iconPath && image !== "failed" && (
+        // These icon PNGs already match the maximum displayed size at 3×.
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={iconUrl}
+          src={mark.iconPath}
           alt=""
           width={24}
           height={24}
-          loading="lazy"
+          className={image === "ready" ? undefined : "museum-icon-loading"}
           decoding="async"
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
+          onLoad={() => setImage("ready")}
+          onError={() => setImage("failed")}
         />
-      ) : (
-        <span>{museumInitials(name)}</span>
       )}
     </span>
   );
