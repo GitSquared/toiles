@@ -321,3 +321,48 @@ button { font: inherit; }
   .painting-frame img { transition: none; }
   .filter { transition: none; }
 }
+
+.screen-reader-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skeleton-title, .skeleton-meta {
+  display: block;
+  background: #e6e1d5;
+  border-radius: .2rem;
+}
+.skeleton-title { width: 63%; height: 1.15rem; }
+.skeleton-meta { width: 42%; height: .71rem; }
+.gallery-skeleton { animation: gallery-pulse 1.6s ease-in-out infinite alternate; }
+@keyframes gallery-pulse { to { opacity: .48; } }
+
+.gallery-more {
+  display: grid;
+  justify-items: center;
+  gap: .55rem;
+  padding-top: 2rem;
+  color: var(--muted);
+  font-size: .83rem;
+}
+.gallery-more p { margin: 0; }
+.gallery-more :is(button, a) {
+  padding: .6rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+.gallery-more :is(button, a):hover { border-color: var(--muted); }
+.gallery-more button[aria-disabled="true"] { cursor: progress; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-skeleton { animation: none; }
+}

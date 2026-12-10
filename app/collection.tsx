@@ -1,18 +1,25 @@
+import { createHash } from "node:crypto";
 import type { Painting } from "../lib/paintings";
 import { Gallery } from "./gallery";
-import { CollectionCount } from "./source-filter";
+import { galleryPage } from "../lib/gallery-page";
 
 // The masthead, collection grid and viewer are shared by the gallery home and by
 // each painting's own URL, so a direct link renders the same page as a click.
 export function Collection({
   paintings,
   unavailable = false,
-  selectedId,
+  queried,
+  selected,
 }: {
   paintings: Painting[];
   unavailable?: boolean;
-  selectedId?: string;
+  queried?: string;
+  selected?: Painting;
 }) {
+  const page = galleryPage(paintings, queried);
+  const identity = createHash("sha256")
+    .update(JSON.stringify([page.source, paintings.map(({ id }) => id)]))
+    .digest("base64url");
   return (
     <main className="shell">
       <header className="masthead">
@@ -24,10 +31,10 @@ export function Collection({
       <section className="collection" aria-labelledby="collection-title">
         <div className="section-rule">
           <h2 className="eyebrow" id="collection-title">The collection</h2>
-          {paintings.length > 0 && <CollectionCount paintings={paintings} />}
+          {page.total > 0 && <p className="eyebrow collection-count">{page.total} {page.total === 1 ? "painting" : "paintings"}</p>}
         </div>
         {paintings.length > 0 ? (
-          <Gallery paintings={paintings} selectedId={selectedId} />
+          <Gallery key={`${identity}:${selected?.id ?? ""}`} identity={identity} page={page} selectedPainting={selected} />
         ) : (
           <div className="empty">
             <p className="empty-title">{unavailable ? "The collection is unavailable." : "Nothing on the walls yet."}</p>
