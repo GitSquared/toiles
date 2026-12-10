@@ -2,11 +2,12 @@ import { MAX_IMAGE_BYTES, type Candidate } from "../paintings";
 import { cleveland } from "./cleveland";
 import { met } from "./met";
 import { nga } from "./nga";
+import { rijks } from "./rijks";
 import { readLimited, sourceForId, sourceImageAllowed, type SourceAdapter, type SourceId } from "./source";
 
 export { SOURCES, sourceForId, sourceImageAllowed, type SourceAdapter, type SourceId } from "./source";
 
-export const ADAPTERS: readonly SourceAdapter[] = [cleveland, met, nga];
+export const ADAPTERS: readonly SourceAdapter[] = [cleveland, met, nga, rijks];
 
 export function adapterForId(id: string): SourceAdapter | null {
   const rules = sourceForId(id);

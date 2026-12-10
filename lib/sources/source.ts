@@ -10,12 +10,14 @@
 // the same id even after a re-collection.
 import type { Candidate } from "../paintings";
 
-export type SourceId = "cma" | "met" | "nga";
+export type SourceId = "cma" | "met" | "nga" | "rijks";
+export const OPEN_LICENSES = ["CC0", "Public Domain Mark 1.0"] as const;
+export type OpenLicense = typeof OPEN_LICENSES[number];
 
 export interface SourceRules {
   readonly id: SourceId;
   readonly sourceName: string;
-  readonly license: "CC0";
+  readonly licenses: readonly OpenLicense[];
   /** The human-readable page for a work, e.g. a museum's collection page. */
   readonly sourcePage: (value: string) => boolean;
   /** The origin an open-access image may be downloaded from. */
@@ -46,12 +48,12 @@ function plain(url: URL) {
   return !url.search && !url.hash && !url.username && !url.password;
 }
 
-// Only documented open-access programs which release applicable images under CC0.
+// Only documented open-access programs with explicit image-level rights evidence.
 export const SOURCES: Record<SourceId, SourceRules> = {
   cma: {
     id: "cma",
     sourceName: "The Cleveland Museum of Art",
-    license: "CC0",
+    licenses: ["CC0"],
     sourcePage: (value) => {
       const url = parse(value);
       return !!url && url.origin === "https://clevelandart.org"
@@ -66,7 +68,7 @@ export const SOURCES: Record<SourceId, SourceRules> = {
   met: {
     id: "met",
     sourceName: "The Metropolitan Museum of Art",
-    license: "CC0",
+    licenses: ["CC0"],
     sourcePage: (value) => {
       const url = parse(value);
       return !!url && url.origin === "https://www.metmuseum.org"
@@ -81,7 +83,7 @@ export const SOURCES: Record<SourceId, SourceRules> = {
   nga: {
     id: "nga",
     sourceName: "National Gallery of Art (Washington)",
-    license: "CC0",
+    licenses: ["CC0"],
     sourcePage: (value) => {
       const url = parse(value);
       return !!url && url.origin === "https://www.nga.gov"
@@ -92,6 +94,23 @@ export const SOURCES: Record<SourceId, SourceRules> = {
       const url = parse(value);
       return !!url && url.origin === "https://api.nga.gov"
         && /^\/iiif\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/full\/1200,\/0\/default\.jpg$/.test(url.pathname)
+        && plain(url);
+    },
+  },
+  rijks: {
+    id: "rijks",
+    sourceName: "Rijksmuseum",
+    licenses: ["Public Domain Mark 1.0", "CC0"],
+    sourcePage: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://www.rijksmuseum.nl"
+        && /^\/(?:en\/collection|nl\/collectie)\/object\/[\w.-]+--[a-f0-9]{32}$/.test(url.pathname)
+        && plain(url);
+    },
+    imageUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://iiif.micr.io"
+        && /^\/[A-Za-z0-9]{3,30}\/full\/1200,\/0\/default\.jpg$/.test(url.pathname)
         && plain(url);
     },
   },
@@ -121,11 +140,15 @@ export function dimension(value: unknown) {
   return Number.isInteger(n) && n > 0 && n <= 20_000 ? n : null;
 }
 
-export async function fetchSourceJson(url: URL): Promise<unknown> {
+export async function fetchSourceJson(
+  url: URL,
+  media: "application/json" | "application/ld+json" = "application/json",
+): Promise<unknown> {
   const response = await fetch(url, {
-    headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10_000), redirect: "error",
+    headers: { Accept: media }, signal: AbortSignal.timeout(10_000), redirect: "error",
   });
-  if (!response.headers.get("content-type")?.startsWith("application/json")) {
+  const type = response.headers.get("content-type")?.split(";", 1)[0].trim();
+  if (type !== media && !(media === "application/json" && type === "application/ld+json")) {
     throw new Error("Source did not return JSON");
   }
   return JSON.parse(new TextDecoder().decode(await readLimited(response, MAX_JSON_BYTES)));
