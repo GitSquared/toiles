@@ -91,6 +91,7 @@ export function asRijksCandidate(value: unknown, expected: string): Candidate | 
     height: null,
     subject: classifySubject(title),
     upstreamImage,
+    originalImage: upstreamImage.replace("/full/1200,/", "/full/max/"),
   });
   return parsed.success ? parsed.data : null;
 }

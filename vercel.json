@@ -6,6 +6,16 @@
       "schedule": "0 5 * * 0",
       "path": "/api/cron/paintings",
       "requestMethod": "GET"
+    },
+    "originals-canary": {
+      "schedule": "0 0 29 2 *",
+      "path": "/api/cron/originals/marine",
+      "requestMethod": "GET"
+    },
+    "originals-backfill": {
+      "schedule": "0 0 29 2 *",
+      "path": "/api/cron/originals/library",
+      "requestMethod": "GET"
     }
   }
 }

@@ -67,6 +67,7 @@ export function asYcbaCandidate(raw: unknown, id: string): Candidate | null {
     width: null,
     height: null,
     subject: "landscape",
+    originalImage: body.id,
     upstreamImage: `${service["@id"]}/full/!1600,1600/0/default.jpg`,
   });
   return parsed.success ? parsed.data : null;

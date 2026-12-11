@@ -7,7 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { filterHref, galleryParams, paintingHref } from "../lib/gallery-filter";
 import { GALLERY_PAGE_SIZE, type GalleryPage } from "../lib/gallery-page";
 import { blurPlaceholder } from "../lib/painting-blurhash";
-import type { Painting } from "../lib/paintings";
+import { artworkUrl, type Painting } from "../lib/paintings";
 import { GallerySkeleton } from "./gallery-skeleton";
 import { SourceFilterBar } from "./source-filter";
 
@@ -44,7 +44,7 @@ const PREVIEW_SIZES = "(max-width: 34rem) calc(100vw - 2rem), (max-width: 55rem)
 
 function PaintingPreview({ painting, position }: { painting: Painting; position: number }) {
   const [optimizedFailed, setOptimizedFailed] = useState(false);
-  const localOriginal = `/api/art/${painting.id}`;
+  const localOriginal = artworkUrl(painting.id, painting.imageRevision);
   if (optimizedFailed || painting.imageUrl !== localOriginal) {
     return <ArtworkImage src={painting.thumbnailUrl || painting.imageUrl} painting={painting} priority={position < 3} />;
   }

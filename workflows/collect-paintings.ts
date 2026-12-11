@@ -6,10 +6,12 @@ import { curate, gatewayAvailable, type CurationResult, type CurationUsage } fro
 import { isEditoriallyExcluded } from "../lib/editorial";
 import { blurHashFromJpeg, prepareThumbnail } from "../lib/palette";
 import { resolveReviewedSeed, type ApprovedImages } from "../lib/reviewed-seed";
+import { inspectArtwork, makeStorableOriginal, superiorScan } from "../lib/artwork-original";
+import { storeOriginal } from "../lib/artwork-original-store";
 import { MAX_IMAGE_BYTES, type Candidate, type Metadata } from "../lib/paintings";
 import { curateWeekly } from "../lib/proposals";
 import { batchDecision, batchRemaining, confirmedFailed, publicationFor } from "../lib/schedule";
-import { collectCandidates, downloadPainting } from "../lib/sources";
+import { collectCandidates, downloadOriginal, downloadPainting } from "../lib/sources";
 import { readLimited } from "../lib/sources/source";
 
 export interface CollectOptions {
@@ -132,7 +134,7 @@ async function prepareBatch(day: string, options: CollectOptions) {
 
 async function storePainting(candidate: Candidate): Promise<Metadata | null> {
   "use step";
-  const { upstreamImage, ...metadata } = candidate;
+  const { upstreamImage, originalImage, ...metadata } = candidate;
   let bytes: Awaited<ReturnType<typeof downloadPainting>>;
   try {
     bytes = await downloadPainting(upstreamImage);
@@ -140,6 +142,19 @@ async function storePainting(candidate: Candidate): Promise<Metadata | null> {
     // An unavailable image is omitted; it never replaces the live catalog.
     console.warn("Toiles skipped an unavailable museum image", candidate.id);
     return null;
+  }
+  if (originalImage) {
+    try {
+      const { bytes: original, info: full } = await makeStorableOriginal(await downloadOriginal(candidate));
+      const preview = await inspectArtwork(bytes);
+      if (superiorScan(preview, full)) {
+        await storeOriginal(candidate.id, original, full);
+        return { ...metadata, ...full, palette: metadata.palette ?? full.palette };
+      }
+    } catch (error) {
+      console.warn("Toiles kept the museum web scan instead of the original", candidate.id,
+        error instanceof Error ? error.name : "UnknownError");
+    }
   }
   const path = imagePath(candidate.id);
   try {

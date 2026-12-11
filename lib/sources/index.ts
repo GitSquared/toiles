@@ -11,7 +11,7 @@ import { saam } from "./saam";
 import { petitPalais } from "./petit-palais";
 import { nationalmuseum } from "./nationalmuseum";
 import { tepapa } from "./tepapa";
-import { COMMONS_AGENT, SOURCES, readLimited, sourceForId, sourceImageAllowed, type SourceAdapter, type SourceId } from "./source";
+import { COMMONS_AGENT, SOURCES, fetchSourceJson, readLimited, sourceForId, sourceImageAllowed, type SourceAdapter, type SourceId } from "./source";
 
 export { SOURCES, sourceForId, sourceImageAllowed, type SourceAdapter, type SourceId } from "./source";
 
@@ -53,14 +53,61 @@ export async function fetchCandidate(id: string): Promise<Candidate | null> {
 
 export async function downloadPainting(url: string) {
   if (!sourceImageAllowed(url)) throw new Error("Unapproved museum image origin");
+  return downloadMuseumJpeg(url, MAX_IMAGE_BYTES);
+}
+
+export async function downloadOriginal(candidate: Candidate) {
+  const url = candidate.originalImage;
+  if (!url || !sourceForId(candidate.id)?.originalUrl?.(url)) throw new Error("No approved original for this work");
+  const target = candidate.id.startsWith("tepapa-") ? await tePapaLargestJpeg(url) : url;
+  const stockholm = candidate.id.startsWith("nms-");
+  try {
+    return await downloadMuseumJpeg(target, 32 * 1024 * 1024, stockholm);
+  } catch (error) {
+    if (!stockholm || !SOURCES.nms.imageUrl(candidate.upstreamImage)) throw error;
+    // The pinned, rights-checked TIFF can be too large to load. Keep the same
+    // asset but request Commons' supported larger first-page JPEG rendition.
+    return downloadMuseumJpeg(candidate.upstreamImage.replace("/lossy-page1-1280px-", "/lossy-page1-1920px-"),
+      32 * 1024 * 1024);
+  }
+}
+
+async function tePapaLargestJpeg(infoUrl: string) {
+  const info = await fetchSourceJson(new URL(infoUrl)) as {
+    "@id"?: unknown; width?: unknown; height?: unknown; profile?: Array<Record<string, unknown> | string>;
+  } | null;
+  const service = infoUrl.slice(0, -"/info.json".length);
+  const width = Number(info?.width);
+  const height = Number(info?.height);
+  const limits = Array.isArray(info?.profile) ? info.profile.find(
+    (part): part is Record<string, unknown> => !!part && typeof part === "object" && Array.isArray(part.supports)
+      && part.supports.includes("sizeByW"),
+  ) : undefined;
+  const maxArea = Number(limits?.maxArea);
+  if (info?.["@id"] !== service || !Number.isSafeInteger(width) || !Number.isSafeInteger(height)
+    || width < 1 || height < 1 || width > 50_000 || height > 50_000
+    || !Number.isSafeInteger(maxArea) || maxArea < 1 || maxArea > 90_000_000) {
+    throw new Error("Unverified Te Papa IIIF original");
+  }
+  // IIIF rounds the derived height. Leave a one-pixel margin below maxArea.
+  const allowedWidth = Math.min(width, 8192, Math.floor(8192 * width / height), Math.floor(Math.sqrt(maxArea * width / height)) - 1);
+  if (allowedWidth < 1) throw new Error("Invalid Te Papa IIIF dimensions");
+  return `${service}/full/${allowedWidth},/0/default.jpg`;
+}
+
+async function downloadMuseumJpeg(url: string, limit: number, allowTiff = false) {
   const response = await fetch(url, {
     signal: AbortSignal.timeout(12_000), redirect: "error",
-    ...((SOURCES.nms.imageUrl(url) || SOURCES.petitpalais.imageUrl(url) || SOURCES.smk.imageUrl(url)) ? { headers: { "User-Agent": COMMONS_AGENT } } : {}),
+    ...((SOURCES.nms.imageUrl(url) || SOURCES.nms.originalUrl?.(url) || url.includes("/lossy-page1-1920px-") || SOURCES.petitpalais.imageUrl(url) || SOURCES.smk.imageUrl(url) || SOURCES.smk.originalUrl?.(url) || SOURCES.petitpalais.originalUrl?.(url)) ? { headers: { "User-Agent": COMMONS_AGENT } } : {}),
   });
-  if (response.headers.get("content-type")?.split(";", 1)[0].trim() !== "image/jpeg") {
+  const mime = response.headers.get("content-type")?.split(";", 1)[0].trim();
+  const tiff = allowTiff && mime === "image/tiff";
+  if (mime !== "image/jpeg" && !tiff) {
     throw new Error("Source asset was not a JPEG");
   }
-  const bytes = await readLimited(response, MAX_IMAGE_BYTES);
+  const bytes = await readLimited(response, limit);
+  if (tiff && bytes.length >= 8 && ((bytes[0] === 73 && bytes[1] === 73 && bytes[2] === 42 && bytes[3] === 0)
+    || (bytes[0] === 77 && bytes[1] === 77 && bytes[2] === 0 && bytes[3] === 42))) return bytes;
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
     throw new Error("Invalid museum JPEG bytes");
   }

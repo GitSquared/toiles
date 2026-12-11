@@ -30,6 +30,7 @@ export function asNgaCandidate(value: unknown): Candidate | null {
     width: null,
     height: null,
     subject: classifySubject(title),
+    originalImage: `https://api.nga.gov/iiif/${item.imageId}/full/max/0/default.jpg`,
     upstreamImage: `https://api.nga.gov/iiif/${item.imageId}/full/1200,/0/default.jpg`,
   });
   return parsed.success ? parsed.data : null;

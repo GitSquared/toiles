@@ -3,7 +3,7 @@ import { z } from "zod";
 import { visiblePaintings } from "./editorial";
 import { fixturePaintings } from "../data/paintings";
 import {
-  MAX_BATCH, MAX_CURATOR_SHORTLISTS, MAX_PAINTINGS, candidateSchema, metadataSchema, type Painting,
+  MAX_BATCH, MAX_CURATOR_SHORTLISTS, MAX_PAINTINGS, artworkUrl, candidateSchema, metadataSchema, type Painting,
 } from "./paintings";
 
 const CATALOG = "catalog/v1.json";
@@ -60,8 +60,8 @@ const emptyCatalog: Catalog = {
 export function blobEnabled() {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 }
-export function imagePath(id: string) {
-  return `paintings/${id}.jpg`;
+export function imagePath(id: string, revision?: string) {
+  return revision ? `paintings/${id}/${revision}.jpg` : `paintings/${id}.jpg`;
 }
 
 // Add labels to works that do not have one, keeping every other field, the id
@@ -163,7 +163,7 @@ export async function readCatalog(): Promise<Painting[]> {
   try {
     const { catalog } = await readStoredCatalog();
     return catalog.paintings.length
-      ? visiblePaintings(catalog.paintings).map((item) => ({ ...item, imageUrl: `/api/art/${item.id}` }))
+      ? visiblePaintings(catalog.paintings).map((item) => ({ ...item, imageUrl: artworkUrl(item.id, item.imageRevision) }))
       : visiblePaintings(fixturePaintings);
   } catch {
     // A cold or unavailable store must not make the gallery itself unavailable.

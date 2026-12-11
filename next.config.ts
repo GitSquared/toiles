@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
     // Only stored, same-origin artwork is eligible. The endpoint still checks
     // catalog membership and reads its private Blob with server credentials.
     remotePatterns: [],
-    localPatterns: [{ pathname: "/api/art/*", search: "" }],
+    localPatterns: [{ pathname: "/api/art/*", search: "" }, { pathname: "/api/art/*/*", search: "" }],
     deviceSizes: [384, 512, 768, 1024],
     imageSizes: [],
     qualities: [75],

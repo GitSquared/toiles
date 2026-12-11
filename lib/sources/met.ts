@@ -45,7 +45,10 @@ export function asMetCandidate(value: unknown): Candidate | null {
     height: null,
     subject: classifySubject(boundedText(item.title, 300), ...tags),
   });
-  return result.success ? { ...result.data, upstreamImage: item.primaryImageSmall } : null;
+  const originalImage = typeof item.primaryImage === "string" && SOURCES.met.originalUrl?.(item.primaryImage)
+    && new URL(item.primaryImage).pathname.replace("/original/", "/web-large/") === new URL(item.primaryImageSmall).pathname
+    ? item.primaryImage : undefined;
+  return result.success ? { ...result.data, upstreamImage: item.primaryImageSmall, originalImage } : null;
 }
 
 async function fetchRecord(objectId: number): Promise<unknown | null> {

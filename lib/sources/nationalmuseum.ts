@@ -43,6 +43,7 @@ export function asNationalmuseumCandidate(item: Record, page: CommonsPage): Cand
     return null;
   }
   thumbnail.search = "";
+  original.search = "";
   const parts = thumbnail.pathname.split("/");
   if (!SOURCES.nms.imageUrl(thumbnail.href)
       || original.origin !== "https://upload.wikimedia.org" || original.username || original.password || original.hash
@@ -67,6 +68,7 @@ export function asNationalmuseumCandidate(item: Record, page: CommonsPage): Cand
     // subject evidence; keep the existing deterministic title fallback.
     subject: classifySubject(title),
     upstreamImage: thumbnail.href,
+    originalImage: SOURCES.nms.originalUrl?.(original.href) ? original.href : undefined,
   });
   return parsed.success ? parsed.data : null;
 }

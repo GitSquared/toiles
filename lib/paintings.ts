@@ -9,6 +9,8 @@ export const MAX_BATCH = 15;
 // The Curator can review two disjoint shortlists before selecting a batch.
 export const MAX_CURATOR_SHORTLISTS = 2;
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+export const MAX_ORIGINAL_BYTES = 8 * 1024 * 1024;
+export const IMAGE_REVISION = /^[a-f0-9]{64}$/;
 // A work is identified by its source and the source's own id, so it keeps the
 // same identity across collection runs. See lib/sources/source.ts.
 export const PAINTING_ID = /^(?:(?:cma|met|nga|rijks|staedel|nms|petitpalais|saam|smk|ycba|tepapa)-[1-9][0-9]{0,11}|wellcome-[a-z0-9]{8})$/;
@@ -32,6 +34,8 @@ const metadataFields = {
   // optional so catalogs written before the label existed still parse.
   palette: z.enum(["light", "dark"]).nullable().optional(),
   blurHash: z.string().refine(isPaintingBlurHash).optional(),
+  imageRevision: z.string().regex(IMAGE_REVISION).optional(),
+  imageBytes: z.number().int().positive().max(MAX_ORIGINAL_BYTES).optional(),
 };
 
 // Rights and attribution come from the source, keyed off the id prefix. An id
@@ -59,14 +63,22 @@ export const metadataSchema = z.object(metadataFields).superRefine(checkSource);
 export const candidateSchema = z.object({
   ...metadataFields,
   upstreamImage: z.url().max(2048),
+  originalImage: z.url().max(2048).optional(),
 }).superRefine((value, ctx) => {
   checkSource(value, ctx);
   const rules = sourceForId(value.id);
+  if (value.originalImage && !rules?.originalUrl?.(value.originalImage)) {
+    ctx.addIssue({ code: "custom", message: "Original is not from the artwork's approved source", path: ["originalImage"] });
+  }
   if (rules && !rules.imageUrl(value.upstreamImage)) {
     ctx.addIssue({ code: "custom", message: "Image is not from the artwork's approved source", path: ["upstreamImage"] });
   }
 });
 
 export type Metadata = z.infer<typeof metadataSchema>;
+export function artworkUrl(id: string, revision?: string) {
+  return `/api/art/${id}${revision ? `/${revision}` : ""}`;
+}
+
 export type Painting = Metadata & { imageUrl: string; thumbnailUrl?: string | null };
-export type Candidate = Metadata & { upstreamImage: string };
+export type Candidate = Metadata & { upstreamImage: string; originalImage?: string };

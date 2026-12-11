@@ -57,6 +57,7 @@ export function asWellcomeCandidate(value: unknown, expectedWork?: string, date?
     width: null,
     height: null,
     subject: classifySubject(title, ...keywords),
+    originalImage: open.url.replace(/\/info\.json$/, "/full/full/0/default.jpg"),
     upstreamImage: open.url.replace(/\/info\.json$/, "/full/1600,/0/default.jpg"),
   });
   return parsed.success ? parsed.data : null;
