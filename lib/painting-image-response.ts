@@ -1,16 +1,16 @@
 import type { GetBlobResult } from "@vercel/blob";
-import { MAX_IMAGE_BYTES, PAINTING_ID } from "./paintings";
+import { artworkUrl, IMAGE_REVISION, MAX_IMAGE_BYTES, MAX_ORIGINAL_BYTES, PAINTING_ID } from "./paintings";
 
 const PUBLIC_ORIGIN = "https://toiles.gaby.dev";
 const EDGE_TTL = 30 * 24 * 60 * 60;
 const BROWSER_TTL = 60 * 60;
 
-function isPublicImageGet(request: Request, id: string, environment: string | undefined) {
+function isPublicImageGet(request: Request, id: string, environment: string | undefined, revision?: string) {
   const url = new URL(request.url);
   return environment === "production"
     && request.method === "GET"
     && url.origin === PUBLIC_ORIGIN
-    && url.pathname === `/api/art/${id}`
+    && url.pathname === artworkUrl(id, revision)
     && url.search === ""
     && !["authorization", "cookie", "range", "x-vercel-protection-bypass"]
       .some((key) => request.headers.has(key));
@@ -37,15 +37,16 @@ export async function publishedPaintingImage(
   id: string,
   blob: GetBlobResult | null,
   environment = process.env.VERCEL_ENV,
+  revision?: string,
 ) {
-  if (!blob || !PAINTING_ID.test(id)) return paintingImageError(404);
+  if (!blob || !PAINTING_ID.test(id) || (revision && !IMAGE_REVISION.test(revision))) return paintingImageError(404);
   const headers = noStore({ "X-Content-Type-Options": "nosniff", ETag: blob.blob.etag });
   if (blob.statusCode === 304) return new Response(null, { status: 304, headers });
-  if (blob.blob.contentType !== "image/jpeg" || blob.blob.size > MAX_IMAGE_BYTES) {
+  if (blob.blob.contentType !== "image/jpeg" || blob.blob.size > (revision ? MAX_ORIGINAL_BYTES : MAX_IMAGE_BYTES)) {
     await blob.stream.cancel();
     return paintingImageError(404);
   }
-  if (isPublicImageGet(request, id, environment)) {
+  if (isPublicImageGet(request, id, environment, revision)) {
     // The browser may cache for an hour. Only Vercel's CDN may cache for longer.
     headers.set("Cache-Control", `private, max-age=${BROWSER_TTL}`);
     headers.set("Vercel-CDN-Cache-Control", `public, s-maxage=${EDGE_TTL}`);

@@ -27,6 +27,7 @@ export function asSaamCandidate(value: unknown): Candidate | null {
     width: null,
     height: null,
     subject: classifySubject(title),
+    originalImage: `https://ids.si.edu/ids/deliveryService?id=${item.asset}`,
     upstreamImage: `https://ids.si.edu/ids/deliveryService?id=${item.asset}&max=1280`,
   });
   return parsed.success ? parsed.data : null;

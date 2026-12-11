@@ -9,6 +9,7 @@ export type PaintingOperation =
   | { task: "compare"; day: string }
   | { task: "labels" }
   | { task: "blurhash" }
+  | { task: "originals"; ids: string[]; apply: boolean }
   | { task: "publish"; day: string; seed: string[]; approvedImages: ApprovedImages; retry: boolean; cruise?: true }
   | { error: string };
 
@@ -18,9 +19,15 @@ export function planPaintingOperation(method: "GET" | "POST", today: string, val
   if (method === "GET") return { task: "weekly", day: today };
   if (!value || typeof value !== "object" || Array.isArray(value)) return { error: "Invalid request" };
 
-  const body = value as { task?: unknown; seed?: unknown; approvedImages?: unknown; retry?: unknown; day?: unknown; mode?: unknown };
+  const body = value as { task?: unknown; ids?: unknown; apply?: unknown; seed?: unknown; approvedImages?: unknown; retry?: unknown; day?: unknown; mode?: unknown };
   if (body.task === "labels") return { task: "labels" };
   if (body.task === "blurhash") return { task: "blurhash" };
+  if (body.task === "originals") {
+    if (!Array.isArray(body.ids) || !body.ids.length || body.ids.length > 10
+      || !body.ids.every((id) => typeof id === "string" && PAINTING_ID.test(id))
+      || (body.apply !== undefined && typeof body.apply !== "boolean")) return { error: "Invalid originals batch" };
+    return { task: "originals", ids: [...new Set(body.ids as string[])], apply: body.apply === true };
+  }
   if (body.task !== undefined && body.task !== "propose" && body.task !== "compare") {
     return { error: "Unknown painting task" };
   }

@@ -13,7 +13,7 @@ const PAINTED_PAPER = /\b(?:watercolou?r|aquarelle|gouache|ink|wash)\b/i;
 
 type ClevelandRecord = Record<string, unknown> & {
   creators?: Array<{ description?: unknown; role?: unknown }>;
-  images?: { web?: { url?: unknown; width?: unknown; height?: unknown; filesize?: unknown } };
+  images?: { web?: { url?: unknown; width?: unknown; height?: unknown; filesize?: unknown }; print?: { url?: unknown }; full?: { url?: unknown } };
 };
 
 // The Cleveland API must mark the record CC0. Its Drawing category also
@@ -47,7 +47,11 @@ export function asClevelandCandidate(value: unknown): Candidate | null {
     // textual allowlist reads the museum's own title.
     subject: classifySubject(boundedText(item.title, 300)),
   });
-  return result.success ? { ...result.data, upstreamImage: image.url } : null;
+  const preview = new URL(image.url).pathname;
+  const originalImage = [item.images?.full?.url, item.images?.print?.url].find((url): url is string =>
+    typeof url === "string" && SOURCES.cma.originalUrl?.(url) === true
+    && new URL(url).pathname.replace(/_(?:full|print)\.jpg$/, "_web.jpg") === preview);
+  return result.success ? { ...result.data, upstreamImage: image.url, originalImage } : null;
 }
 
 async function readClevelandJson(url: URL): Promise<Record<string, unknown>> {

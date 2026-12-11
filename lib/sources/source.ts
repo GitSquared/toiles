@@ -24,6 +24,7 @@ export interface SourceRules {
   readonly sourcePage: (value: string) => boolean;
   /** The origin an open-access image may be downloaded from. */
   readonly imageUrl: (value: string) => boolean;
+  readonly originalUrl?: (value: string) => boolean;
 }
 
 export interface SourceAdapter {
@@ -61,6 +62,11 @@ export const SOURCES: Record<SourceId, SourceRules> = {
       return !!url && url.origin === "https://clevelandart.org"
         && /^\/art\/[\w.-]+$/.test(url.pathname) && plain(url);
     },
+    originalUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://openaccess-cdn.clevelandart.org"
+        && /^\/[\w.-]+\/[\w.-]+_(?:print|full)\.jpg$/.test(url.pathname) && plain(url);
+    },
     imageUrl: (value) => {
       const url = parse(value);
       return !!url && url.origin === "https://openaccess-cdn.clevelandart.org"
@@ -75,6 +81,11 @@ export const SOURCES: Record<SourceId, SourceRules> = {
       const url = parse(value);
       return !!url && url.origin === "https://www.metmuseum.org"
         && /^\/art\/collection\/search\/[1-9][0-9]{0,11}$/.test(url.pathname) && plain(url);
+    },
+    originalUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://images.metmuseum.org"
+        && /^\/CRDImages\/[\w.-]+\/original\/[\w.-]+\.jpg$/.test(url.pathname) && plain(url);
     },
     imageUrl: (value) => {
       const url = parse(value);
@@ -92,6 +103,11 @@ export const SOURCES: Record<SourceId, SourceRules> = {
         && /^\/content\/ngaweb\/Collection\/art-object-page\.[1-9][0-9]{0,11}\.html$/.test(url.pathname)
         && plain(url);
     },
+    originalUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://api.nga.gov"
+        && /^\/iiif\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/full\/max\/0\/default\.jpg$/.test(url.pathname) && plain(url);
+    },
     imageUrl: (value) => {
       const url = parse(value);
       return !!url && url.origin === "https://api.nga.gov"
@@ -108,6 +124,11 @@ export const SOURCES: Record<SourceId, SourceRules> = {
       return !!url && url.origin === "https://www.rijksmuseum.nl"
         && /^\/(?:en\/collection|nl\/collectie)\/object\/[\w.-]+--[a-f0-9]{32}$/.test(url.pathname)
         && plain(url);
+    },
+    originalUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://iiif.micr.io"
+        && /^\/[A-Za-z0-9]{3,30}\/full\/max\/0\/default\.jpg$/.test(url.pathname) && plain(url);
     },
     imageUrl: (value) => {
       const url = parse(value);
@@ -141,6 +162,11 @@ export const SOURCES: Record<SourceId, SourceRules> = {
       return !!url && url.origin === "https://wellcomecollection.org"
         && /^\/works\/[a-z0-9]{8}$/.test(url.pathname) && plain(url);
     },
+    originalUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://iiif.wellcomecollection.org"
+        && /^\/image\/[A-Za-z0-9_-]{1,60}\/full\/full\/0\/default\.jpg$/.test(url.pathname) && plain(url);
+    },
     imageUrl: (value) => {
       const url = parse(value);
       return !!url && url.origin === "https://iiif.wellcomecollection.org"
@@ -158,6 +184,12 @@ export const SOURCES: Record<SourceId, SourceRules> = {
         && url.pathname === "/eMuseumPlus/" && !url.hash && !url.username && !url.password
         && /^\?service=ExternalInterface&module=collection&objectId=[1-9][0-9]{0,11}&viewType=detailView$/.test(url.search);
     },
+    originalUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://upload.wikimedia.org" && plain(url)
+        && !/%(?:2f|5c)/i.test(url.pathname)
+        && /^\/wikipedia\/commons\/[0-9a-f]\/[0-9a-f]{2}\/[^/]+_-_Nationalmuseum_-_[1-9][0-9]{0,11}\.tif$/.test(url.pathname);
+    },
     imageUrl: (value) => {
       const url = parse(value);
       if (!url || !["https://thumb.wikimedia.org", "https://upload.wikimedia.org"].includes(url.origin)
@@ -174,6 +206,11 @@ export const SOURCES: Record<SourceId, SourceRules> = {
       const url = parse(value);
       return !!url && url.origin === "https://www.parismuseescollections.paris.fr"
         && /^\/fr\/petit-palais\/oeuvres\/[a-z0-9-]{1,140}$/.test(url.pathname) && plain(url);
+    },
+    originalUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://upload.wikimedia.org" && plain(url)
+        && !/%(?:2f|5c)/i.test(url.pathname) && /^\/wikipedia\/commons\/[a-f0-9]\/[a-f0-9]{2}\/[A-Za-z0-9_.%()-]+\.jpg$/.test(url.pathname);
     },
     imageUrl: (value) => {
       const url = parse(value);
@@ -193,6 +230,12 @@ export const SOURCES: Record<SourceId, SourceRules> = {
         && url.pathname === "/collections/search/artwork/" && !url.hash && !url.username && !url.password
         && /^\?id=[1-9][0-9]{0,11}$/.test(url.search);
     },
+    originalUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://ids.si.edu"
+        && url.pathname === "/ids/deliveryService" && !url.hash && !url.username && !url.password
+        && /^\?id=SAAM-[A-Za-z0-9._-]{1,60}$/.test(url.search);
+    },
     imageUrl: (value) => {
       const url = parse(value);
       return !!url && url.origin === "https://ids.si.edu"
@@ -208,6 +251,11 @@ export const SOURCES: Record<SourceId, SourceRules> = {
       const url = parse(value);
       return !!url && url.origin === "https://open.smk.dk"
         && /^\/artwork\/image\/KMS[1-9][0-9]{0,6}$/.test(url.pathname) && plain(url);
+    },
+    originalUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://upload.wikimedia.org" && plain(url)
+        && !/%(?:2f|5c)/i.test(url.pathname) && /^\/wikipedia\/commons\/[a-f0-9]\/[a-f0-9]{2}\/[A-Za-z0-9_.%()-]+%2C_KMS[1-9][0-9]{0,6}%2C_Statens_Museum_for_Kunst\.jpg$/.test(url.pathname);
     },
     imageUrl: (value) => {
       const url = parse(value);
@@ -226,6 +274,11 @@ export const SOURCES: Record<SourceId, SourceRules> = {
       return !!url && url.origin === "https://collections.tepapa.govt.nz"
         && /^\/object\/[1-9][0-9]{0,11}$/.test(url.pathname) && plain(url);
     },
+    originalUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://iiif.tepapa.govt.nz" && plain(url)
+        && /^\/iiif\/2\/[1-9][0-9]{0,11}\/info\.json$/.test(url.pathname);
+    },
     imageUrl: (value) => {
       const url = parse(value);
       // The exact bucket is the museum's public media service's redirect target.
@@ -241,6 +294,12 @@ export const SOURCES: Record<SourceId, SourceRules> = {
       const url = parse(value);
       return !!url && url.origin === "https://collections.britishart.yale.edu"
         && /^\/catalog\/tms:[1-9][0-9]{0,11}$/.test(url.pathname) && plain(url);
+    },
+    originalUrl: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://images.collections.yale.edu"
+        && /^\/iiif\/2\/ycba:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/full\/full\/0\/default\.jpg$/.test(url.pathname)
+        && plain(url);
     },
     imageUrl: (value) => {
       const url = parse(value);

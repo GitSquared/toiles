@@ -64,6 +64,7 @@ export function asSmkCandidate(work: Work, page: CommonsPage): Candidate | null 
     // A manually checked landscape-painting set, not unreviewed category results.
     subject: "landscape",
     upstreamImage: thumbnail.href,
+    originalImage: SOURCES.smk.originalUrl?.(original.href) ? original.href : undefined,
   });
   return parsed.success ? parsed.data : null;
 }

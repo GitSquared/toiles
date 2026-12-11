@@ -28,6 +28,7 @@ export function asPetitPalaisCandidate(value: unknown): Candidate | null {
     height: dimension(item.height),
     subject: "landscape", // confirmed from the museum's work metadata in this reviewed shortlist
     upstreamImage: item.imageUrl,
+    originalImage: verifiedCommonsOriginal(item.imageUrl),
   });
   return candidate.success ? candidate.data : null;
 }
@@ -44,3 +45,10 @@ export const petitPalais: SourceAdapter = {
     return /^160[0-9]{6}$/.test(id) ? asPetitPalaisCandidate(records.get(Number(id))) : null;
   },
 };
+
+function verifiedCommonsOriginal(thumb: string) {
+  if (!SOURCES.petitpalais.imageUrl(thumb)) return undefined;
+  const url = new URL(thumb);
+  const original = new URL(url.pathname.replace("/commons/thumb/", "/commons/").split("/").slice(0, -1).join("/"), "https://upload.wikimedia.org");
+  return SOURCES.petitpalais.originalUrl?.(original.href) ? original.href : undefined;
+}

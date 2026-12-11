@@ -36,6 +36,7 @@ export function asTePapaCandidate(value: unknown): Candidate | null {
     width,
     height,
     subject: classifySubject(title),
+    originalImage: `https://iiif.tepapa.govt.nz/iiif/2/${item.mediaId}/info.json`,
     upstreamImage: `https://co3-api-mediastorage.s3.ap-southeast-2.amazonaws.com/${item.mediaId}/preview`,
   });
   return parsed.success ? parsed.data : null;
