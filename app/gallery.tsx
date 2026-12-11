@@ -42,11 +42,11 @@ function ArtworkImage({ src, priority = false, painting }: { src: string; priori
 // then three inside the capped shell. The frame reserves 4:3 before loading.
 const PREVIEW_SIZES = "(max-width: 34rem) calc(100vw - 2rem), (max-width: 55rem) calc((100vw - 4.52rem) / 2), (min-width: 91rem) 27.2rem, calc((100vw - 9.6rem) / 3)";
 
-function PaintingPreview({ painting, position }: { painting: Painting; position: number }) {
+function PaintingPreview({ painting }: { painting: Painting }) {
   const [optimizedFailed, setOptimizedFailed] = useState(false);
   const localOriginal = artworkUrl(painting.id, painting.imageRevision);
   if (optimizedFailed || painting.imageUrl !== localOriginal) {
-    return <ArtworkImage src={painting.thumbnailUrl || painting.imageUrl} painting={painting} priority={position < 3} />;
+    return <ArtworkImage src={painting.thumbnailUrl || painting.imageUrl} painting={painting} />;
   }
   const placeholder = blurPlaceholder(painting.blurHash);
   return (
@@ -58,8 +58,7 @@ function PaintingPreview({ painting, position }: { painting: Painting; position:
       fill
       sizes={PREVIEW_SIZES}
       quality={75}
-      loading={position < 3 ? "eager" : "lazy"}
-      fetchPriority={position === 0 ? "high" : undefined}
+      loading="lazy"
       onError={() => setOptimizedFailed(true)}
     />
   );
@@ -235,7 +234,7 @@ export function Gallery({
 
       {visible.length > 0 ? (
         <ul className="grid" aria-busy={loading}>
-          {visible.map((painting, index) => (
+          {visible.map((painting) => (
             <li key={painting.id}>
               <Link
                 className="painting"
@@ -261,7 +260,7 @@ export function Gallery({
                   id={`painting-frame-${painting.id}`}
                   data-morph={!selected && morphId === painting.id ? true : undefined}
                 >
-                  <PaintingPreview key={painting.imageUrl} painting={painting} position={index} />
+                  <PaintingPreview key={painting.imageUrl} painting={painting} />
                   <span className="zoom-indicator" aria-hidden="true">↗</span>
                 </span>
                 <span className="painting-info">

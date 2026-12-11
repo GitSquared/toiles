@@ -17,8 +17,8 @@ export async function generateMetadata() {
 }
 
 async function GalleryContent({ searchParams }: HomeProps) {
-  const [{ paintings, unavailable }, queried] = await Promise.all([loadCatalog(), searchParams]);
-  return <Collection paintings={paintings} queried={queried} unavailable={unavailable} />;
+  const [{ paintings, unavailable, drop }, queried] = await Promise.all([loadCatalog(), searchParams]);
+  return <Collection paintings={paintings} queried={queried} unavailable={unavailable} drop={drop} />;
 }
 
 export default function HomePage(props: HomeProps) {

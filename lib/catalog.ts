@@ -1,5 +1,6 @@
 import { BlobNotFoundError, BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
 import { z } from "zod";
+import type { CuratorDrop } from "./home-editorial";
 import { visiblePaintings } from "./editorial";
 import { fixturePaintings } from "../data/paintings";
 import {
@@ -158,25 +159,36 @@ export async function releaseUnfilledReservation(
   throw new Error("Toiles could not release its unfilled reservation");
 }
 
-export async function readCatalog(): Promise<Painting[]> {
-  if (!blobEnabled()) return visiblePaintings(fixturePaintings);
+function publicPainting(item: Catalog["paintings"][number]): Painting {
+  return { ...item, imageUrl: artworkUrl(item.id, item.imageRevision) };
+}
+
+async function readGalleryCatalog(): Promise<{ paintings: Painting[]; drop?: CuratorDrop }> {
+  if (!blobEnabled()) return { paintings: visiblePaintings(fixturePaintings) };
   try {
     const { catalog } = await readStoredCatalog();
-    return catalog.paintings.length
-      ? visiblePaintings(catalog.paintings).map((item) => ({ ...item, imageUrl: artworkUrl(item.id, item.imageRevision) }))
-      : visiblePaintings(fixturePaintings);
+    const latest = catalog.lastRun && catalog.lastRun.added > 0
+      ? visiblePaintings(catalog.paintings.slice(0, catalog.lastRun.added)).map(publicPainting)
+      : [];
+    return {
+      paintings: catalog.paintings.length ? visiblePaintings(catalog.paintings).map(publicPainting) : visiblePaintings(fixturePaintings),
+      drop: catalog.lastRun && latest.length > 0 ? { day: catalog.lastRun.day, paintings: latest } : undefined,
+    };
   } catch {
     // A cold or unavailable store must not make the gallery itself unavailable.
     console.warn("Toiles catalog unavailable; showing the public museum sample");
-    return visiblePaintings(fixturePaintings);
+    return { paintings: visiblePaintings(fixturePaintings) };
   }
 }
 
-// A missing or unreadable store is a gallery-level state, not a page error: the
-// gallery stays browsable and only a direct painting URL is treated as unknown.
-export async function readCatalogState(): Promise<{ paintings: Painting[]; unavailable: boolean }> {
+export async function readCatalog(): Promise<Painting[]> {
+  return (await readGalleryCatalog()).paintings;
+}
+
+// A missing or unreadable store is a gallery-level state, not a page error.
+export async function readCatalogState(): Promise<{ paintings: Painting[]; unavailable: boolean; drop?: CuratorDrop }> {
   try {
-    return { paintings: await readCatalog(), unavailable: false };
+    return { ...await readGalleryCatalog(), unavailable: false };
   } catch (error) {
     console.error("Could not read the Toiles catalog", error instanceof Error ? error.name : "UnknownError");
     return { paintings: [], unavailable: true };

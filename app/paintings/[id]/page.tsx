@@ -30,6 +30,6 @@ export default async function PaintingPage({ params, searchParams }: { params: P
   const { id } = await params;
   const painting = await loadPainting(id);
   if (!painting) notFound();
-  const [{ paintings, unavailable }, queried] = await Promise.all([loadCatalog(), searchParams]);
-  return <Collection paintings={paintings} queried={queried} unavailable={unavailable} selected={painting} />;
+  const [{ paintings, unavailable, drop }, queried] = await Promise.all([loadCatalog(), searchParams]);
+  return <Collection paintings={paintings} queried={queried} unavailable={unavailable} drop={drop} selected={painting} />;
 }
