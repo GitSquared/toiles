@@ -10,9 +10,10 @@
 // the same id even after a re-collection.
 import type { Candidate } from "../paintings";
 
-export type SourceId = "cma" | "met" | "nga" | "rijks" | "staedel" | "wellcome" | "nms" | "petitpalais" | "saam" | "smk" | "ycba";
+export type SourceId = "cma" | "met" | "nga" | "rijks" | "staedel" | "wellcome" | "nms" | "petitpalais" | "saam" | "smk" | "ycba" | "tepapa";
 export const COMMONS_AGENT = "Toiles/0.1 (art catalog; https://github.com/GitSquared)";
-export const OPEN_LICENSES = ["CC0", "Public Domain Mark 1.0"] as const;
+export const TE_PAPA_RIGHTS = "No Known Copyright Restrictions";
+export const OPEN_LICENSES = ["CC0", "Public Domain Mark 1.0", TE_PAPA_RIGHTS] as const;
 export type OpenLicense = typeof OPEN_LICENSES[number];
 
 export interface SourceRules {
@@ -214,6 +215,22 @@ export const SOURCES: Record<SourceId, SourceRules> = {
         && !/%(?:2f|5c)/i.test(url.pathname)
         && /^\/wikipedia\/commons\/thumb\/[a-f0-9]\/[a-f0-9]{2}\/([A-Za-z0-9_.%()-]+%2C_KMS[1-9][0-9]{0,6}%2C_Statens_Museum_for_Kunst\.jpg)\/1280px-\1$/.test(url.pathname)
         && plain(url);
+    },
+  },
+  tepapa: {
+    id: "tepapa",
+    sourceName: "Museum of New Zealand Te Papa Tongarewa",
+    licenses: [TE_PAPA_RIGHTS],
+    sourcePage: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://collections.tepapa.govt.nz"
+        && /^\/object\/[1-9][0-9]{0,11}$/.test(url.pathname) && plain(url);
+    },
+    imageUrl: (value) => {
+      const url = parse(value);
+      // The exact bucket is the museum's public media service's redirect target.
+      return !!url && url.origin === "https://co3-api-mediastorage.s3.ap-southeast-2.amazonaws.com"
+        && /^\/[1-9][0-9]{0,11}\/preview$/.test(url.pathname) && plain(url);
     },
   },
   ycba: {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MAX_IMAGE_BYTES } from "./paintings";
-import { asClevelandCandidate } from "./sources/cleveland";
+import { asClevelandCandidate, cleveland } from "./sources/cleveland";
 import { collectCandidates, downloadPainting, fetchCandidate } from "./sources";
 import { asMetCandidate } from "./sources/met";
 import { paintingId, sourceForId } from "./sources/source";
@@ -24,6 +24,14 @@ const clevelandItem = {
   },
 };
 
+const clevelandWatercolour = {
+  ...clevelandItem,
+  id: 159769,
+  title: "Italian Landscape",
+  type: "Drawing",
+  technique: "watercolor over graphite",
+};
+
 const metItem = {
   objectID: 436535,
   isPublicDomain: true,
@@ -37,7 +45,7 @@ const metItem = {
   tags: [{ term: "Landscapes" }, { term: "Trees" }],
 };
 
-test("Cleveland must explicitly offer a painting and its image as CC0", () => {
+test("Cleveland requires CC0 for paintings and eligible works on paper", () => {
   const match = asClevelandCandidate(clevelandItem);
   assert.equal(match?.id, "cma-171296");
   assert.equal(match?.artist, "Robert S. Duncanson");
@@ -50,6 +58,10 @@ test("Cleveland must explicitly offer a painting and its image as CC0", () => {
   assert.equal(asClevelandCandidate({ ...clevelandItem, share_license_status: null }), null);
   assert.equal(asClevelandCandidate({ ...clevelandItem, share_license_status: "CC BY" }), null);
   assert.equal(asClevelandCandidate({ ...clevelandItem, type: "Print" }), null);
+  assert.equal(asClevelandCandidate(clevelandWatercolour)?.id, "cma-159769");
+  assert.equal(asClevelandCandidate({ ...clevelandWatercolour, share_license_status: null }), null);
+  assert.equal(asClevelandCandidate({ ...clevelandWatercolour, technique: "red chalk" }), null);
+  assert.equal(asClevelandCandidate({ ...clevelandWatercolour, images: { web: { url: "https://example.test/a/x_web.jpg" } } }), null);
   assert.equal(asClevelandCandidate({ ...clevelandItem, url: "not a URL" }), null);
   assert.equal(asClevelandCandidate({ ...clevelandItem, url: "https://example.test/art/2014.12" }), null);
   assert.equal(asClevelandCandidate({ ...clevelandItem, images: { web: { url: "https://example.test/a/x_web.jpg" } } }), null);
@@ -91,7 +103,12 @@ test("discovery is bounded, deduplicated and merges the configured sources", asy
     if (url.origin === "https://data.rijksmuseum.nl") return Response.json({ orderedItems: [] });
     if (url.origin === "https://openaccess-api.clevelandart.org") {
       assert.equal(url.searchParams.get("cc0"), "1");
-      assert.equal(url.searchParams.get("limit"), "24");
+      if (url.searchParams.get("type") === "Drawing") {
+        assert.equal(url.searchParams.get("limit"), "8");
+        return Response.json({ data: [clevelandWatercolour, clevelandWatercolour] });
+      }
+      assert.equal(url.searchParams.get("type"), "Painting");
+      assert.equal(url.searchParams.get("limit"), "16");
       return Response.json({ data: [clevelandItem, clevelandItem, { ...clevelandItem, share_license_status: "" }] });
     }
     if (url.pathname.endsWith("/v1.1/search")) {
@@ -103,8 +120,17 @@ test("discovery is bounded, deduplicated and merges the configured sources", asy
     throw new Error(`Unexpected source request: ${url.href}`);
   });
   const found = (await collectCandidates("2026-12-09")).map((art) => art.id).sort();
-  assert.deepEqual(found.filter((id) => !id.startsWith("nga-") && !id.startsWith("staedel-") && !id.startsWith("petitpalais-") && !id.startsWith("nms-") && !id.startsWith("saam-")), ["cma-171296", "met-436535"]);
+  assert.deepEqual(found.filter((id) => !id.startsWith("nga-") && !id.startsWith("staedel-") && !id.startsWith("petitpalais-") && !id.startsWith("nms-") && !id.startsWith("saam-") && !id.startsWith("tepapa-")), ["cma-159769", "cma-171296", "met-436535"]);
+  assert.ok(found.includes("tepapa-41318"));
   assert.ok(found.filter((id) => id.startsWith("nga-")).length > 0);
+});
+
+test("Cleveland paintings still enter discovery if the drawings page fails", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url: URL) => {
+    if (url.searchParams.get("type") === "Drawing") throw new Error("drawings down");
+    return Response.json({ data: [clevelandItem] });
+  });
+  assert.deepEqual((await cleveland.collect("2026-12-13")).map(({ id }) => id), ["cma-171296"]);
 });
 
 test("a one-off seed resolves a single work by its source-qualified id", async (t) => {

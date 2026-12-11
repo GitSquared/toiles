@@ -18,6 +18,7 @@ export const MUSEUM_MARKS = {
   petitpalais: { iconPath: "/museum-marks/petitpalais.png", monogram: "PP" },
   saam: { iconPath: "/museum-marks/saam.png", monogram: "SAAM" },
   smk: { iconPath: "/museum-marks/smk.png", monogram: "SMK" },
+  tepapa: { iconPath: "/museum-marks/tepapa.png", monogram: "TP" },
   ycba: { iconPath: "/museum-marks/ycba.png", monogram: "YCBA" },
 } as const satisfies Record<SourceId, MuseumMark>;
 

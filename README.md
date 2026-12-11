@@ -27,7 +27,7 @@ Production uses a private Vercel Blob store linked to this project and a server-
 
 ### Sources and curation
 
-Artwork enters a catalog through a source adapter (`lib/sources/`). Each adapter owns the rights rule for one open-access program and contributes a stable, source-qualified id (`cma-<id>`, `met-<id>`). The Cleveland Museum of Art and The Metropolitan Museum of Art are configured; both release the images this app uses under CC0, and museum metadata, not the curator, decides eligibility and attribution. Te Papa, Birmingham Museums, Europeana and the Smithsonian are on the shortlist of programs to add next; being on that list is not a reuse approval.
+Artwork enters the catalog through a source adapter (`lib/sources/`). Each adapter owns the rights rule for one open-access program and contributes a stable, source-qualified id (`cma-<id>`, `met-<id>`, `tepapa-<id>`). Museum metadata, not the curator, decides rights eligibility and attribution.
 
 The scheduled Sunday 05:00 UTC run automatically curates and publishes up to fifteen new works per UTC week. It uses up to two separate fifteen-image calls through the same curator and publishes only Gemini-approved works. A short or empty batch is fine. Reviewed launch IDs can be submitted separately as a one-off batch. Each explicit batch keeps images at or below 2 MiB and publishes the catalog atomically. The batch reservation is owned by its run: an overlap bails out, a retry may only replace a confirmed failed reservation, and a stale run cannot publish a batch another run replaced.
 
@@ -77,6 +77,25 @@ carrier, never a license on the object metadata alone. The gallery keeps the
 two rights designations distinct and links to the official collection record.
 The adapter accepts only the publisher's documented IIIF image host and a
 fixed 1200-pixel JPEG variant; ordinary image validation still applies.
+
+### Te Papa Tongarewa and works on paper
+
+The Te Papa starter index in `data/tepapa-open-access.json` contains six
+watercolour landscapes on paper, including [Alfred Walsh’s Kaikoura coast](https://collections.tepapa.govt.nz/object/41318).
+Entries come from official museum object pages, each with the exact JPEG
+representation marked downloadable and **No Known Copyright Restrictions**
+under [Te Papa’s reuse guidance](https://www.tepapa.govt.nz/about-collections-online#no-known-copyright).
+That statement is recorded verbatim, not treated as CC0. Keep Te Papa’s
+caption and the object link next to the work. Refresh only from verified object
+records: take the media identifier from the matching image representation,
+confirm the public museum preview resolves to its exact public media bucket,
+and verify JPEG dimensions, caption and image-specific rights. No artwork
+files or API keys are committed. The initial Te Papa source is an indexed
+shortlist, not a crawl of its full collection.
+
+Cleveland also reserves eight of its existing 24 discovery slots for CC0
+drawings, including watercolour, gouache and ink works on paper. The existing
+image checks and visual landscape rubric still apply to every candidate.
 
 ### Städel Museum
 
