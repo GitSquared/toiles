@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { readCatalogState } from "../../../lib/catalog";
+import { isEditoriallyExcluded } from "../../../lib/editorial";
 import type { GalleryQuery } from "../../../lib/gallery-filter";
 import { PAINTING_ID } from "../../../lib/paintings";
+import { paintingShareMetadata } from "../../../lib/share-metadata";
 import { Collection } from "../../collection";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +14,7 @@ export const dynamic = "force-dynamic";
 const loadCatalog = cache(readCatalogState);
 
 async function loadPainting(id: string) {
-  if (!PAINTING_ID.test(id)) return null;
+  if (!PAINTING_ID.test(id) || isEditoriallyExcluded(id)) return null;
   const { paintings } = await loadCatalog();
   return paintings.find((painting) => painting.id === id) ?? null;
 }
@@ -20,12 +22,8 @@ async function loadPainting(id: string) {
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const painting = await loadPainting(id);
-  if (!painting) return {};
-  const credit = [painting.artist, painting.date, painting.sourceName].filter(Boolean).join(" · ");
-  return {
-    title: `${painting.title} — Toiles`,
-    description: credit ? `${credit}. ${painting.license}.` : `${painting.license}.`,
-  };
+  if (!painting) return { title: "Painting not on view — Toiles" };
+  return paintingShareMetadata(painting);
 }
 
 export default async function PaintingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<GalleryQuery> }) {

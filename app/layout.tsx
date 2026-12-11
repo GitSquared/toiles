@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { GALLERY_DESCRIPTION, GALLERY_TITLE, TOILES_ORIGIN } from "../lib/share-metadata";
 import { ToilesSpeedInsights } from "./speed-insights";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Toiles",
-  description: "An ever-growing gallery of paintings from open museum collections.",
+  metadataBase: new URL(TOILES_ORIGIN),
+  title: GALLERY_TITLE,
+  description: GALLERY_DESCRIPTION,
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
