@@ -3,7 +3,7 @@ import { z } from "zod";
 import { visiblePaintings } from "./editorial";
 import { fixturePaintings } from "../data/paintings";
 import {
-  MAX_BATCH, MAX_PAINTINGS, candidateSchema, metadataSchema, type Painting,
+  MAX_BATCH, MAX_CURATOR_SHORTLISTS, MAX_PAINTINGS, candidateSchema, metadataSchema, type Painting,
 } from "./paintings";
 
 const CATALOG = "catalog/v1.json";
@@ -15,7 +15,7 @@ const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const usageSchema = z.object({
   model: z.string().max(120).nullable(),
   calls: z.number().int().min(0),
-  images: z.number().int().min(0).max(MAX_BATCH),
+  images: z.number().int().min(0).max(MAX_CURATOR_SHORTLISTS * MAX_BATCH),
   inputTokens: z.number().int().min(0),
   outputTokens: z.number().int().min(0),
 });

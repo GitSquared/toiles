@@ -74,7 +74,7 @@ async function prepareBatch(day: string, options: CollectOptions) {
   if (seeded && catchUp) throw new Error("Cannot combine explicit seeds and catch-up");
 
   const { catalog, etag } = await readCatalogForWrite();
-  const decision = batchDecision(catalog, day, runId, { retry: options.retry, oneOff, catchUp, cruise });
+  const decision = batchDecision(catalog, day, runId, { automatic: options.automatic, retry: options.retry, oneOff, catchUp, cruise });
   if (decision.action === "bail" || decision.action === "skip") return null;
   // A retry may only replace a reservation whose run failed; a still-running or
   // unreadable one is left for the owner.
