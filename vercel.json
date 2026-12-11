@@ -1,7 +1,11 @@
 {
   "framework": "nextjs",
   "buildCommand": "npm test && npm run build",
-  "crons": [
-    { "path": "/api/cron/paintings", "schedule": "0 5 * * 0" }
-  ]
+  "schedules": {
+    "weekly-curator": {
+      "schedule": "0 5 * * 0",
+      "path": "/api/cron/paintings",
+      "requestMethod": "GET"
+    }
+  }
 }
