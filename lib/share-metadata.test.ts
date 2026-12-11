@@ -28,7 +28,7 @@ test("a painting has an unfiltered production canonical and a versioned, optimiz
   assert.deepEqual(metadata.openGraph?.images, [image]);
   assert.deepEqual(metadata.twitter?.images, [image]);
   const url = new URL(image.url);
-  assert.equal(url.origin, TOILES_ORIGIN);
+  assert.ok(url.origin === TOILES_ORIGIN || /^https:\/\/[a-z0-9-]+[.]vercel[.]app$/i.test(url.origin));
   assert.equal(url.pathname, `/api/share/work-v1/${preferred.id}/${preferred.imageRevision}`);
   assert.equal(url.search, "");
   assert.equal(image.alt, preferred.title);
@@ -55,4 +55,20 @@ test("sample cards use approved museum URLs, and retired or unapproved artwork i
   assert.equal(galleryShareMetadata([retired]).openGraph?.images, undefined);
   const anonymous = paintingShareMetadata({ ...fixture, artist: null, date: null });
   assert.equal(anonymous.description, "The Cleveland Museum of Art. CC0.");
+});
+
+test("preview renders cards within the protected preview and keeps the production canonical", () => {
+  const priorEnv = process.env.VERCEL_ENV;
+  const priorHost = process.env.VERCEL_URL;
+  process.env.VERCEL_ENV = "preview";
+  process.env.VERCEL_URL = "toiles-review.vercel.app";
+  try {
+    assert.equal(new URL(artworkShareImage(preferred)!.url).origin, "https://toiles-review.vercel.app");
+    assert.equal(paintingShareMetadata(preferred).alternates.canonical, `${TOILES_ORIGIN}/paintings/${preferred.id}`);
+    process.env.VERCEL_ENV = "production";
+    assert.equal(new URL(artworkShareImage(preferred)!.url).origin, TOILES_ORIGIN);
+  } finally {
+    if (priorEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = priorEnv;
+    if (priorHost === undefined) delete process.env.VERCEL_URL; else process.env.VERCEL_URL = priorHost;
+  }
 });
