@@ -60,7 +60,16 @@ export async function downloadOriginal(candidate: Candidate) {
   const url = candidate.originalImage;
   if (!url || !sourceForId(candidate.id)?.originalUrl?.(url)) throw new Error("No approved original for this work");
   const target = candidate.id.startsWith("tepapa-") ? await tePapaLargestJpeg(url) : url;
-  return downloadMuseumJpeg(target, 32 * 1024 * 1024, candidate.id.startsWith("nms-"));
+  const stockholm = candidate.id.startsWith("nms-");
+  try {
+    return await downloadMuseumJpeg(target, 32 * 1024 * 1024, stockholm);
+  } catch (error) {
+    if (!stockholm || !SOURCES.nms.imageUrl(candidate.upstreamImage)) throw error;
+    // The pinned, rights-checked TIFF can be too large to load. Keep the same
+    // asset but request Commons' supported larger first-page JPEG rendition.
+    return downloadMuseumJpeg(candidate.upstreamImage.replace("/lossy-page1-1280px-", "/lossy-page1-1920px-"),
+      32 * 1024 * 1024);
+  }
 }
 
 async function tePapaLargestJpeg(infoUrl: string) {
@@ -89,7 +98,7 @@ async function tePapaLargestJpeg(infoUrl: string) {
 async function downloadMuseumJpeg(url: string, limit: number, allowTiff = false) {
   const response = await fetch(url, {
     signal: AbortSignal.timeout(12_000), redirect: "error",
-    ...((SOURCES.nms.imageUrl(url) || SOURCES.nms.originalUrl?.(url) || SOURCES.petitpalais.imageUrl(url) || SOURCES.smk.imageUrl(url) || SOURCES.smk.originalUrl?.(url) || SOURCES.petitpalais.originalUrl?.(url)) ? { headers: { "User-Agent": COMMONS_AGENT } } : {}),
+    ...((SOURCES.nms.imageUrl(url) || SOURCES.nms.originalUrl?.(url) || url.includes("/lossy-page1-1920px-") || SOURCES.petitpalais.imageUrl(url) || SOURCES.smk.imageUrl(url) || SOURCES.smk.originalUrl?.(url) || SOURCES.petitpalais.originalUrl?.(url)) ? { headers: { "User-Agent": COMMONS_AGENT } } : {}),
   });
   const mime = response.headers.get("content-type")?.split(";", 1)[0].trim();
   const tiff = allowTiff && mime === "image/tiff";

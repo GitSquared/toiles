@@ -7,14 +7,31 @@ import { MAX_ORIGINAL_BYTES } from "../lib/paintings";
 import { downloadOriginal, fetchCandidate } from "../lib/sources";
 import { readLimited } from "../lib/sources/source";
 
-export async function backfillOriginals(ids: string[], apply: boolean) {
+const MAX_BACKFILL_BYTES = 400 * 1024 * 1024;
+const MAX_BACKFILL_ITEMS = 160;
+
+export async function backfillOriginals(ids: string[] | "library", apply: boolean) {
   "use workflow";
+  const planned = ids === "library" ? await publishedIds() : ids;
+  let byteBudget = MAX_BACKFILL_BYTES;
   const results = [];
-  for (const id of ids) results.push(await checkOriginal(id, apply));
-  return { apply, results };
+  for (const id of planned) {
+    const result = await checkOriginal(id, apply, byteBudget);
+    if (result.outcome === "upgraded" && "to" in result && result.to) byteBudget -= result.to.bytes;
+    results.push(result);
+  }
+  return { apply, publishedOriginalBytes: MAX_BACKFILL_BYTES - byteBudget, results };
 }
 
-async function checkOriginal(id: string, apply: boolean) {
+async function publishedIds() {
+  "use step";
+  const { catalog } = await readStoredCatalog();
+  const live = catalog.paintings.filter(({ id }) => !isEditoriallyExcluded(id)).map(({id}) => id);
+  if (live.length > MAX_BACKFILL_ITEMS) throw new Error("Use explicitly bounded batches for a larger library");
+  return live;
+}
+
+async function checkOriginal(id: string, apply: boolean, byteBudget: number) {
   "use step";
   if (isEditoriallyExcluded(id)) return { id, outcome: "excluded" };
   const { catalog } = await readStoredCatalog();
@@ -44,6 +61,7 @@ async function checkOriginal(id: string, apply: boolean) {
   if (!superiorScan(current, next)) return { id, outcome: "not-a-like-for-like-upgrade", ...metrics };
   if (!apply) return { id, outcome: "would-upgrade", ...metrics };
 
+  if (next.imageBytes > byteBudget) return { id, outcome: "backfill-byte-budget", ...metrics };
   await storeOriginal(id, bytes, next);
   for (let attempt = 0; attempt < 3; attempt++) {
     const { catalog: latest, etag } = await readCatalogForWrite();

@@ -40,6 +40,7 @@ export function asSmkCandidate(work: Work, page: CommonsPage): Candidate | null 
     return null;
   }
   thumbnail.search = "";
+  original.search = "";
   const parts = thumbnail.pathname.split("/");
   if (!SOURCES.smk.imageUrl(thumbnail.href) || original.origin !== "https://upload.wikimedia.org"
       || original.username || original.password || original.hash

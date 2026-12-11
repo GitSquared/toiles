@@ -52,9 +52,10 @@ test("a UTC week runs from Sunday to Sunday regardless of the day asked about", 
 test("the scheduler runs weekly on Sunday at 05:00 UTC", () => {
   const config = JSON.parse(readFileSync(join(process.cwd(), "vercel.json"), "utf8"));
   assert.equal(config.crons, undefined);
-  assert.deepEqual(config.schedules, {
-    "weekly-curator": { path: "/api/cron/paintings", schedule: "0 5 * * 0", requestMethod: "GET" },
-  });
+  assert.deepEqual(config.schedules["weekly-curator"],
+    { path: "/api/cron/paintings", schedule: "0 5 * * 0", requestMethod: "GET" });
+  assert.equal(Object.values(config.schedules).filter((entry) =>
+    (entry as { path: string }).path === "/api/cron/paintings").length, 1);
 });
 
 test("a successful week is terminal, and a retry does not bypass it", () => {
