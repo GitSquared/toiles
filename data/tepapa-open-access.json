@@ -1,0 +1,103 @@
+[
+  {
+    "objectId": 41318,
+    "mediaId": 441469,
+    "title": "Kaikoura coast",
+    "artist": "Alfred Walsh",
+    "date": "1910",
+    "caption": "Kaikoura coast, 1910, by Alfred Walsh. Gift of the New Zealand Academy of Fine Arts, 1959. Te Papa (1959-0021-1)",
+    "classification": [
+      "watercolours",
+      "works on paper"
+    ],
+    "imageRights": "No Known Copyright Restrictions",
+    "downloadable": true,
+    "width": 1000,
+    "height": 599
+  },
+  {
+    "objectId": 36224,
+    "mediaId": 743154,
+    "title": "In the Southern Alps",
+    "artist": "John Gully",
+    "date": "1881",
+    "caption": "In the Southern Alps, 1881, New Zealand, by John Gully. Gift of the New Zealand Academy of Fine Arts, 1936. Te Papa (1936-0012-189)",
+    "classification": [
+      "watercolours",
+      "works on paper",
+      "landscapes"
+    ],
+    "imageRights": "No Known Copyright Restrictions",
+    "downloadable": true,
+    "width": 1000,
+    "height": 740
+  },
+  {
+    "objectId": 37005,
+    "mediaId": 73029,
+    "title": "Landscape",
+    "artist": "Hercules Brabazon",
+    "date": "1844-1906",
+    "caption": "Landscape, 1844-1906, England, by Hercules Brabazon. Gift of Archdeacon F.H.D. Smythe, 1957. Te Papa (1957-0009-28)",
+    "classification": [
+      "watercolours",
+      "works on paper",
+      "landscapes"
+    ],
+    "imageRights": "No Known Copyright Restrictions",
+    "downloadable": true,
+    "width": 1000,
+    "height": 707
+  },
+  {
+    "objectId": 38773,
+    "mediaId": 859186,
+    "title": "Paekakariki",
+    "artist": "John Gully",
+    "date": "1883",
+    "caption": "Paekakariki, 1883, New Zealand, by John Gully. Gift of the New Zealand Academy of Fine Arts, 1936. Te Papa (1936-0012-241)",
+    "classification": [
+      "watercolours",
+      "works on paper",
+      "landscapes"
+    ],
+    "imageRights": "No Known Copyright Restrictions",
+    "downloadable": true,
+    "width": 1000,
+    "height": 572
+  },
+  {
+    "objectId": 42222,
+    "mediaId": 83266,
+    "title": "Mount Cook",
+    "artist": "John Gully",
+    "date": "1872",
+    "caption": "Mount Cook, 1872, New Zealand, by John Gully. Gift of the New Zealand Academy of Fine Arts, 1936. Te Papa (1936-0012-4)",
+    "classification": [
+      "watercolours",
+      "works on paper",
+      "landscapes"
+    ],
+    "imageRights": "No Known Copyright Restrictions",
+    "downloadable": true,
+    "width": 1000,
+    "height": 570
+  },
+  {
+    "objectId": 43837,
+    "mediaId": 300035,
+    "title": "Landscape, Southern Alps",
+    "artist": "John Gully",
+    "date": "1873",
+    "caption": "Landscape, Southern Alps, 1873, West Coast, by John Gully. Gift of the New Zealand Academy of Fine Arts, 1936. Te Papa (1936-0012-242)",
+    "classification": [
+      "watercolours",
+      "works on paper",
+      "landscapes"
+    ],
+    "imageRights": "No Known Copyright Restrictions",
+    "downloadable": true,
+    "width": 1000,
+    "height": 579
+  }
+]
