@@ -35,15 +35,19 @@ export function DailyHero({ painting, filters, selected = false }: { painting?: 
           </div>
         </nav>
         <div className="daily-hero-copy">
-          <p className="daily-hero-kicker">One painting, every day</p>
-          <h1>A painting<br /><em>a day.</em></h1>
-          <p className="daily-hero-lede">Museum paintings for your desktop. A new spotlight every day, fresh finds every week.</p>
-          {painting && <Link className="today-view" href={paintingHref(painting.id, filters ?? DEFAULT_FILTERS)} scroll={false}>View today’s painting <span aria-hidden="true">↗</span></Link>}
+          <h1>Curated art<br />every day</h1>
+          <p className="daily-hero-lede">Toiles curates atmospheric art for your desktop wallpaper</p>
+          <button type="button" className="today-view" aria-disabled="true" title="Coming soon">
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4" />
+            </svg>
+            Download menu bar app
+          </button>
         </div>
-        {painting && <div className="daily-hero-credit">
-          <cite>{painting.title}</cite>
+        {painting && <Link className="daily-hero-credit" href={paintingHref(painting.id, filters ?? DEFAULT_FILTERS)} scroll={false}>
+          <div className="daily-hero-credit-title"><span>Toile of the day:</span> <cite>{painting.title}</cite></div>
           <p>{[painting.artist, painting.date, painting.sourceName].filter(Boolean).join(" · ")}</p>
-        </div>}
+        </Link>}
       </div>
     </header>
   );
@@ -56,7 +60,6 @@ export function CuratorShelf({ drop, filters }: { drop?: CuratorDrop; filters: G
   return (
     <section className="curator-shelf" id="curator" aria-labelledby="curator-title">
       <div>
-        <p className="daily-hero-kicker">The Curator · Weekly dispatch</p>
         <h2 id="curator-title">{newThisWeek ? "New this week" : "From the Curator"}</h2>
         {drop ? <p><time dateTime={drop.day}>{dropDate.format(new Date(drop.day))}</time> · {latest.length} {latest.length === 1 ? "painting" : "paintings"} in the latest drop</p> : <p>New museum finds join the collection every week.</p>}
       </div>

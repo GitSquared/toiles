@@ -1,19 +1,29 @@
 import type { Metadata } from "next";
 import { isEditoriallyExcluded } from "./editorial";
-import { artworkUrl, PAINTING_ID, type Painting } from "./paintings";
+import { artworkUrl, IMAGE_REVISION, PAINTING_ID, type Painting } from "./paintings";
+import { dailyPainting } from "./home-editorial";
 import { sourceForId } from "./sources/source";
 
 export const TOILES_ORIGIN = "https://toiles.gaby.dev";
 export const GALLERY_TITLE = "Toiles";
 export const GALLERY_DESCRIPTION = "An ever-growing gallery of paintings from open museum collections.";
-const GALLERY_ARTWORK = "nga-199285";
 
 type ShareImage = { url: string; alt: string };
 
-export function artworkShareImage(painting: Painting): ShareImage | undefined {
+function renderOrigin(): string {
+  const host = process.env.VERCEL_URL;
+  return process.env.VERCEL_ENV === "preview" && host && /^[a-z0-9-]+[.]vercel[.]app$/i.test(host)
+    ? `https://${host}`
+    : TOILES_ORIGIN;
+}
+
+export function artworkShareImage(painting: Painting, variant: "daily-v1" | "work-v1" = "work-v1"): ShareImage | undefined {
   if (!PAINTING_ID.test(painting.id) || isEditoriallyExcluded(painting.id)) return;
   const artwork = artworkUrl(painting.id, painting.imageRevision);
   let url: string | undefined;
+  if (painting.imageUrl === artwork && painting.imageRevision && IMAGE_REVISION.test(painting.imageRevision)) {
+    return { url: new URL(`/api/share/${variant}/${painting.id}/${painting.imageRevision}`, renderOrigin()).href, alt: painting.title };
+  }
   if (painting.imageUrl === artwork) {
     // Reuse the same optimized CDN derivative as the gallery. The underlying
     // route still verifies that this artwork and revision are on view.
@@ -64,9 +74,8 @@ export function paintingShareMetadata(painting: Painting) {
   );
 }
 
-export function galleryShareMetadata(paintings: readonly Painting[]) {
-  const preferred = paintings.find(({ id }) => id === GALLERY_ARTWORK);
-  const preferredImage = preferred && artworkShareImage(preferred);
-  const image = preferredImage ?? paintings.map(artworkShareImage).find(Boolean);
+export function galleryShareMetadata(paintings: readonly Painting[], now = new Date()) {
+  const featured = dailyPainting(paintings.filter(({ id }) => !isEditoriallyExcluded(id)), now);
+  const image = (featured && artworkShareImage(featured, "daily-v1")) ?? paintings.map((painting) => artworkShareImage(painting, "daily-v1")).find(Boolean);
   return shareMetadata("/", GALLERY_TITLE, GALLERY_DESCRIPTION, image);
 }

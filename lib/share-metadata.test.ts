@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { fixturePaintings } from "../data/paintings";
+import { dailyPainting } from "./home-editorial";
 import { artworkUrl, type Painting } from "./paintings";
 import { artworkShareImage, galleryShareMetadata, paintingShareMetadata, TOILES_ORIGIN } from "./share-metadata";
 
@@ -28,17 +29,18 @@ test("a painting has an unfiltered production canonical and a versioned, optimiz
   assert.deepEqual(metadata.twitter?.images, [image]);
   const url = new URL(image.url);
   assert.equal(url.origin, TOILES_ORIGIN);
-  assert.equal(url.pathname, "/_next/image");
-  assert.equal(url.searchParams.get("url"), preferred.imageUrl);
-  assert.equal(url.searchParams.get("w"), "1024");
-  assert.equal(url.searchParams.get("q"), "75");
+  assert.equal(url.pathname, `/api/share/work-v1/${preferred.id}/${preferred.imageRevision}`);
+  assert.equal(url.search, "");
   assert.equal(image.alt, preferred.title);
 });
 
-test("gallery cards prefer the featured published painting or fall back to a real catalog image", () => {
-  const primary = galleryShareMetadata([fixture, preferred]);
+test("gallery cards use the daily chooser and preserve approved sample fallbacks", () => {
+  const primary = galleryShareMetadata([preferred]);
   assert.equal(primary.alternates?.canonical, `${TOILES_ORIGIN}/`);
-  assert.deepEqual(primary.openGraph?.images, [artworkShareImage(preferred)]);
+  assert.deepEqual(primary.openGraph?.images, [artworkShareImage(preferred, "daily-v1")]);
+  const now = new Date("2026-12-11T12:00Z");
+  const mixed = [fixture, preferred];
+  assert.deepEqual(galleryShareMetadata(mixed, now).openGraph?.images, [artworkShareImage(dailyPainting(mixed, now)!, "daily-v1")]);
   const fallback = galleryShareMetadata([fixture]);
   assert.deepEqual(fallback.openGraph?.images, [{ url: fixture.imageUrl, alt: fixture.title }]);
   assert.equal(galleryShareMetadata([]).twitter?.card, "summary");
