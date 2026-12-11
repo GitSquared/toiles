@@ -5,7 +5,7 @@ import { MAX_BATCH, MAX_PAINTINGS, type Metadata } from "./paintings";
 
 export const CATCH_UP_TARGET = 100;
 export const MAX_CATCH_UP_EMPTY_BATCHES = 4;
-type BatchOptions = { retry?: boolean; oneOff?: boolean; catchUp?: boolean; cruise?: boolean };
+type BatchOptions = { automatic?: boolean; retry?: boolean; oneOff?: boolean; catchUp?: boolean; cruise?: boolean };
 
 // Scheduled collection is idempotent for a UTC week. The week key is the Sunday
 // (00:00 UTC) that opens the week containing a day.
@@ -76,7 +76,7 @@ export function batchDecision(
   const pending = catalog.pending;
   if (pending) {
     if (pending.runId === runId) return { action: "resume", pending };
-    if (options.retry || options.oneOff || pending.day < day) {
+    if (options.retry || options.oneOff || pending.day < day || (options.automatic && pending.week === week)) {
       // Only a legacy unowned marker from an earlier week can be superseded
       // without querying a workflow; no older workflow can own that marker.
       if (pending.runId || weekOf(pending.day) >= week) {

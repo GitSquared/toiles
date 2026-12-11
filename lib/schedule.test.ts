@@ -51,9 +51,10 @@ test("a UTC week runs from Sunday to Sunday regardless of the day asked about", 
 
 test("the scheduler runs weekly on Sunday at 05:00 UTC", () => {
   const config = JSON.parse(readFileSync(join(process.cwd(), "vercel.json"), "utf8"));
-  assert.deepEqual(config.crons, [
-    { path: "/api/cron/paintings", schedule: "0 5 * * 0" },
-  ]);
+  assert.equal(config.crons, undefined);
+  assert.deepEqual(config.schedules, {
+    "weekly-curator": { path: "/api/cron/paintings", schedule: "0 5 * * 0", requestMethod: "GET" },
+  });
 });
 
 test("a successful week is terminal, and a retry does not bypass it", () => {
@@ -80,6 +81,21 @@ test("an overlapping run bails out instead of adopting the winner's plan", () =>
   assert.deepEqual(batchDecision(makeCatalog({ pending }), "2026-12-13", "run-b", { retry: true }), {
     action: "inspect", pending, week: "2026-12-13", remaining: MAX_BATCH,
   });
+});
+
+test("automatic retries must inspect a same-week owner before reclaiming, and only confirmed failures qualify", () => {
+  const day = "2026-12-13";
+  const pending = { day, week: day, candidates: [], runId: "run-a", filled: false };
+  assert.deepEqual(batchDecision(makeCatalog({ pending }), day, "run-b", { automatic: true }), {
+    action: "inspect", pending, week: day, remaining: MAX_BATCH,
+  });
+  assert.equal(confirmedFailed("failed"), true);
+  assert.equal(confirmedFailed("running"), false);
+  assert.equal(confirmedFailed(null), false);
+  assert.deepEqual(batchDecision(makeCatalog({ pending: { ...pending, week: undefined } }), day, "run-b", { automatic: true }),
+    { action: "bail", reason: "owned" });
+  assert.deepEqual(batchDecision(makeCatalog({ pending, lastCollectedWeek: day }), day, "run-b", { automatic: true }),
+    { action: "skip", reason: "week" });
 });
 
 test("failure to retry and success to skip", () => {

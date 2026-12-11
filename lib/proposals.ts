@@ -1,13 +1,12 @@
 import { readStoredCatalog } from "./catalog";
 import { curate, modelCandidates, type CurationResult } from "./curate";
 import { isEditoriallyExcluded, visiblePaintings } from "./editorial";
-import { MAX_BATCH, type Candidate } from "./paintings";
+import { MAX_BATCH, MAX_CURATOR_SHORTLISTS, type Candidate } from "./paintings";
 import { batchRemaining, CATCH_UP_TARGET, lastPublicationWeek, weekOf } from "./schedule";
 import { collectCandidates } from "./sources";
 
 export const REVIEW_COLLECTION_TARGET = CATCH_UP_TARGET;
 export type ProposalMode = "launch" | "auto" | "cruise";
-const CRUISE_SHORTLISTS = 2;
 
 export class CruiseRankingError extends Error {
   constructor(cause: unknown) {
@@ -18,7 +17,7 @@ export class CruiseRankingError extends Error {
 async function rankCruise(eligible: Candidate[], rank: typeof curate): Promise<CurationResult[]> {
   const pools: Candidate[][] = [];
   let remaining = eligible;
-  for (let i = 0; i < CRUISE_SHORTLISTS && remaining.length; i++) {
+  for (let i = 0; i < MAX_CURATOR_SHORTLISTS && remaining.length; i++) {
     // Remove every inspected ID, not just picks. The strict model's rejected
     // work doesn't get another chance, and each shortlist rotates museums.
     const pool = modelCandidates(remaining);
@@ -112,7 +111,7 @@ export async function buildPaintingProposal(
     : [await readers.curate(input, count)];
   const usage = combinedUsage(ranked);
   const selected = ranked.flatMap((batch) => batch.selected);
-  const reviewLimit = cruise ? CRUISE_SHORTLISTS * MAX_BATCH : count;
+  const reviewLimit = cruise ? MAX_CURATOR_SHORTLISTS * MAX_BATCH : count;
   const shortlist = new Map<string, Candidate>();
   for (const { id, palette } of selected) {
     const source = eligible.get(id);

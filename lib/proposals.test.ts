@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Catalog } from "./catalog";
+import { catalogSchema, type Catalog } from "./catalog";
 import type { Candidate } from "./paintings";
 import { buildPaintingProposal, CruiseRankingError, curateWeekly, isUtcDay } from "./proposals";
 
@@ -182,6 +182,13 @@ test("automatic weekly publishing caps two disjoint model pools at fifteen", asy
   assert.deepEqual(result.selected.slice(0, 4).map(({ id }) => id),
     [pools[0][0], pools[1][0], pools[0][1], pools[1][1]]);
   assert.equal(result.usage.calls, 2);
+  assert.equal(result.usage.images, 30);
+  const stored = catalog(0);
+  const pending = { day, candidates: result.selected, usage: result.usage };
+  const lastRun = { day, added: result.selected.length, ...result.usage };
+  assert.equal(catalogSchema.parse({ ...stored, pending, lastRun }).pending?.usage?.images, 30);
+  assert.equal(catalogSchema.safeParse({ ...stored, lastRun: { ...lastRun, images: 31 } }).success, false);
+  assert.equal(catalogSchema.safeParse({ ...stored, lastRun: { ...lastRun, added: 16 } }).success, false);
 });
 
 test("automatic weekly publishing does not pad and fails closed if either model call fails", async () => {

@@ -6,6 +6,8 @@ import { OPEN_LICENSES, sourceForId, type OpenLicense } from "./sources/source";
 export const MAX_PAINTINGS = 900;
 // How many works one collection run may add, shared across every source.
 export const MAX_BATCH = 15;
+// The Curator can review two disjoint shortlists before selecting a batch.
+export const MAX_CURATOR_SHORTLISTS = 2;
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 // A work is identified by its source and the source's own id, so it keeps the
 // same identity across collection runs. See lib/sources/source.ts.
