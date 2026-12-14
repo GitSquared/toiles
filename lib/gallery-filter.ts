@@ -65,7 +65,7 @@ export function filterPaintings<T extends FilterablePainting>(
 
 /** The gallery URL for a source, kept clean when nothing is filtered. */
 export function filterHref(filters: GalleryFilters | string): string {
-  return filteredPath("/", filters);
+  return filteredPath("/collection", filters);
 }
 
 /** The shareable URL for one painting, carrying the active filter with it. */

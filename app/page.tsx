@@ -1,14 +1,17 @@
-import { cache, Suspense } from "react";
-import type { GalleryQuery } from "../lib/gallery-filter";
+import Image from "next/image";
+import Link from "next/link";
+import { cache } from "react";
 import { readCatalogState } from "../lib/catalog";
+import { dailyPainting } from "../lib/home-editorial";
+import { MUSEUM_MARKS } from "../lib/museum-marks";
+import { artworkUrl } from "../lib/paintings";
 import { galleryShareMetadata } from "../lib/share-metadata";
-import { Collection } from "./collection";
-import { LoadingGallery } from "./gallery-loading";
+import { CuratorShelf, DailyHero } from "./daily-hero";
+import { DEFAULT_FILTERS, filterHref, type GalleryQuery } from "../lib/gallery-filter";
+import { galleryPage } from "../lib/gallery-page";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
-
-type HomeProps = { searchParams: Promise<GalleryQuery> };
-
 const loadCatalog = cache(readCatalogState);
 
 export async function generateMetadata() {
@@ -16,15 +19,44 @@ export async function generateMetadata() {
   return galleryShareMetadata(paintings);
 }
 
-async function GalleryContent({ searchParams }: HomeProps) {
-  const [{ paintings, unavailable, drop }, queried] = await Promise.all([loadCatalog(), searchParams]);
-  return <Collection paintings={paintings} queried={queried} unavailable={unavailable} drop={drop} />;
-}
-
-export default function HomePage(props: HomeProps) {
-  return (
-    <Suspense fallback={<LoadingGallery />}>
-      <GalleryContent {...props} />
-    </Suspense>
-  );
+export default async function HomePage({ searchParams }: { searchParams: Promise<GalleryQuery> }) {
+  const [{ paintings, drop }, query] = await Promise.all([loadCatalog(), searchParams]);
+  const page = galleryPage(paintings, query);
+  if (query.source || query.painter || query.period) redirect(filterHref(page.filters));
+  const museums = [MUSEUM_MARKS.cma, MUSEUM_MARKS.met, MUSEUM_MARKS.tepapa, MUSEUM_MARKS.smk, MUSEUM_MARKS.rijks, MUSEUM_MARKS.nga];
+  return <main>
+    <DailyHero painting={dailyPainting(paintings)} />
+    <div className="shell">
+      <section id="about" className="home-about" aria-labelledby="about-title">
+        <div className="curator-illustration" aria-hidden="true">
+          <svg width="288" height="188" viewBox="0 0 288 188" fill="none">
+            <ellipse cx="144" cy="94" rx="112" ry="76" stroke="currentColor" strokeDasharray="3 5" />
+            <path d="M111 115V80a33 33 0 0 1 66 0v35H111Z" stroke="currentColor" strokeWidth="2"/>
+            <path d="m112 100 19-17 15 13 13-9 17 13M144 116v22m-9-9h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <circle cx="158" cy="73" r="4" fill="currentColor" />
+          </svg>
+          {museums.map(({ iconPath }, index) => <Image key={iconPath} src={iconPath} alt="" width={32} height={32} className={`curator-museum curator-museum-${index}`} />)}
+        </div>
+        <div>
+          <h2 id="about-title">An open window onto art</h2>
+          <p>Toiles collects atmospheric paintings from open-access museum collections and brings them to your desktop. There’s a different painting on the wall every day. Each week, the Curator looks through museum archives for landscapes worth living with.</p>
+        </div>
+      </section>
+      <CuratorShelf drop={drop} filters={DEFAULT_FILTERS} />
+      {paintings.length > 0 && <section className="home-collection" aria-labelledby="collection-teaser-title">
+        <h2 id="collection-teaser-title">From the collection</h2>
+        <div className="home-teaser">
+          <ul className="grid home-teaser-grid">
+            {page.items.slice(0, 9).map((painting) => <li key={painting.id}>
+              <Link href={`/paintings/${painting.id}`} className="painting" prefetch={false}>
+                <span className="painting-frame"><Image src={painting.imageUrl} fill alt="" sizes="(max-width: 34rem) 90vw, (max-width: 55rem) 45vw, 30vw" unoptimized={painting.imageUrl !== artworkUrl(painting.id, painting.imageRevision)} /></span>
+                <span className="painting-info"><span className="painting-title">{painting.title}</span></span>
+              </Link>
+            </li>)}
+          </ul>
+          <div className="home-teaser-cta"><Link href="/collection">See the full collection <span aria-hidden="true">↗</span></Link></div>
+        </div>
+      </section>}
+    </div>
+  </main>;
 }

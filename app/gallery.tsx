@@ -9,7 +9,6 @@ import { GALLERY_PAGE_SIZE, type GalleryPage } from "../lib/gallery-page";
 import { blurPlaceholder } from "../lib/painting-blurhash";
 import { artworkUrl, type Painting } from "../lib/paintings";
 import { GallerySkeleton } from "./gallery-skeleton";
-import { SourceFilterBar } from "./source-filter";
 
 function sourceLink(url: string): string | undefined {
   try {
@@ -230,8 +229,6 @@ export function Gallery({
 
   return (
     <>
-      <SourceFilterBar facets={page.facets} filters={filters} allCounts={page.allCounts} />
-
       {visible.length > 0 ? (
         <ul className="grid" aria-busy={loading}>
           {visible.map((painting) => (
@@ -277,7 +274,7 @@ export function Gallery({
       ) : (
         <div className="empty">
           <p className="empty-title">No paintings match these filters.</p>
-          <p><Link href="/">Show all paintings</Link></p>
+          <p><Link href="/collection">Show all paintings</Link></p>
         </div>
       )}
 

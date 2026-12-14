@@ -18,10 +18,7 @@ export default function NotFound() {
         </div>
       </section>
 
-      <footer className="footer">
-        <span>Toiles</span>
-        <span>Source and credit accompany every painting.</span>
-      </footer>
+
     </main>
   );
 }

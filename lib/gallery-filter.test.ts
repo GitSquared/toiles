@@ -68,8 +68,8 @@ test("clicking through keeps the painting URL usable on its own", () => {
   assert.equal(paintingHref("cma-152006", ALL_SOURCES), "/paintings/cma-152006");
   // An active filter travels with the link, but only after the painting id.
   assert.equal(paintingHref("met-436535", "met"), "/paintings/met-436535?source=met");
-  assert.equal(filterHref(ALL_SOURCES), "/");
-  assert.equal(filterHref("cma"), "/?source=cma");
+  assert.equal(filterHref(ALL_SOURCES), "/collection");
+  assert.equal(filterHref("cma"), "/collection?source=cma");
 });
 
 test("a museum mark falls back to readable initials", () => {
