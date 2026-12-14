@@ -47,6 +47,8 @@ function loader(
 
 test("landscape shape is a wallpaper shape, not a subject", () => {
   assert.equal(hasLandscapeShape({ width: 1200, height: 800 }), true);
+  assert.equal(hasLandscapeShape({ width: 2520, height: 1080 }), true);
+  assert.equal(hasLandscapeShape({ width: 4000, height: 900 }), false);
   assert.equal(hasLandscapeShape({ width: 900, height: 850 }), false);
   assert.equal(hasLandscapeShape({ width: 700, height: 1000 }), false);
   assert.equal(hasLandscapeShape({ width: 800, height: 800 }), false);
@@ -174,6 +176,14 @@ test("a source that reports no size is gated on the decoded thumbnail", async ()
     loadThumbnail: loader({}, { "met-200": [700, 1500] }), rank: visualRank,
   });
   assert.deepEqual(portrait.selected, []);
+});
+
+test("a decoded scroll cannot enter ranking even if reported dimensions look normal", async () => {
+  const result = await curate([candidate("cma-136296"), candidate("tepapa-41318")], 2, {
+    loadThumbnail: loader({}, { "cma-136296": [4000, 800], "tepapa-41318": [1500, 1000] }),
+    rank: visualRank,
+  });
+  assert.deepEqual(result.selected.map(({ id }) => id), ["tepapa-41318"]);
 });
 
 test("a model answer below the quota stays below it, including zero", async () => {
