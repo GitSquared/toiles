@@ -10,12 +10,14 @@ import { ycba } from "./ycba";
 import { saam } from "./saam";
 import { petitPalais } from "./petit-palais";
 import { nationalmuseum } from "./nationalmuseum";
+import { getty } from "./getty";
+import { fng } from "./fng";
 import { tepapa } from "./tepapa";
 import { COMMONS_AGENT, SOURCES, fetchSourceJson, readLimited, sourceForId, sourceImageAllowed, type SourceAdapter, type SourceId } from "./source";
 
 export { SOURCES, sourceForId, sourceImageAllowed, type SourceAdapter, type SourceId } from "./source";
 
-export const ADAPTERS: readonly SourceAdapter[] = [cleveland, met, nga, rijks, staedel, wellcome, nationalmuseum, petitPalais, saam, smk, ycba, tepapa];
+export const ADAPTERS: readonly SourceAdapter[] = [cleveland, met, nga, rijks, staedel, wellcome, nationalmuseum, petitPalais, saam, smk, ycba, tepapa, fng, getty];
 
 export function adapterForId(id: string): SourceAdapter | null {
   const rules = sourceForId(id);
