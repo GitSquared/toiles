@@ -1,0 +1,22 @@
+[
+  {
+    "id": 500716,
+    "title": "Landscape",
+    "artist": "Eero Järnefelt",
+    "date": "1905",
+    "license": "CC0",
+    "width": 4000,
+    "height": 2540,
+    "image": "https://upload.wikimedia.org/wikipedia/commons/e/ef/Eero_J%C3%A4rnefelt_-_Landscape_-_A-1991-39_-_Finnish_National_Gallery.jpg"
+  },
+  {
+    "id": 394177,
+    "title": "Riverside",
+    "artist": "Pekka Halonen",
+    "date": "1897",
+    "license": "CC0",
+    "width": 4000,
+    "height": 2805,
+    "image": "https://upload.wikimedia.org/wikipedia/commons/d/da/Pekka_Halonen_-_Riverside_-_A_I_625_-_Finnish_National_Gallery.jpg"
+  }
+]

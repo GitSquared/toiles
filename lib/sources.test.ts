@@ -120,7 +120,7 @@ test("discovery is bounded, deduplicated and merges the configured sources", asy
     throw new Error(`Unexpected source request: ${url.href}`);
   });
   const found = (await collectCandidates("2026-12-09")).map((art) => art.id).sort();
-  assert.deepEqual(found.filter((id) => !id.startsWith("nga-") && !id.startsWith("staedel-") && !id.startsWith("petitpalais-") && !id.startsWith("nms-") && !id.startsWith("saam-") && !id.startsWith("tepapa-")), ["cma-159769", "cma-171296", "met-436535"]);
+  assert.deepEqual(found.filter((id) => !id.startsWith("nga-") && !id.startsWith("staedel-") && !id.startsWith("petitpalais-") && !id.startsWith("nms-") && !id.startsWith("saam-") && !id.startsWith("tepapa-")), ["cma-159769", "cma-171296", "fng-394177", "fng-500716", "met-436535"]);
   assert.ok(found.includes("tepapa-41318"));
   assert.ok(found.filter((id) => id.startsWith("nga-")).length > 0);
 });

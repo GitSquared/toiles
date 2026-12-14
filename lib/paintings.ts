@@ -13,7 +13,7 @@ export const MAX_ORIGINAL_BYTES = 8 * 1024 * 1024;
 export const IMAGE_REVISION = /^[a-f0-9]{64}$/;
 // A work is identified by its source and the source's own id, so it keeps the
 // same identity across collection runs. See lib/sources/source.ts.
-export const PAINTING_ID = /^(?:(?:cma|met|nga|rijks|staedel|nms|petitpalais|saam|smk|ycba|tepapa)-[1-9][0-9]{0,11}|wellcome-[a-z0-9]{8})$/;
+export const PAINTING_ID = /^(?:(?:cma|met|nga|rijks|staedel|nms|petitpalais|saam|smk|ycba|tepapa|fng)-[1-9][0-9]{0,11}|getty-[0-9A-Z]{6}|wellcome-[a-z0-9]{8})$/;
 
 const metadataFields = {
   id: z.string().regex(PAINTING_ID),

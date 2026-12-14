@@ -1,3 +1,4 @@
+import finnishNationalGallery from "../../data/finnish-national-gallery.json";
 // Source adapters are the only way artwork enters a Toiles catalog. Everything
 // shared between them lives here: the rights rules a source must satisfy, the
 // source-qualified identifier it contributes, and the bounded readers that keep
@@ -10,7 +11,7 @@
 // the same id even after a re-collection.
 import type { Candidate } from "../paintings";
 
-export type SourceId = "cma" | "met" | "nga" | "rijks" | "staedel" | "wellcome" | "nms" | "petitpalais" | "saam" | "smk" | "ycba" | "tepapa";
+export type SourceId = "cma" | "met" | "nga" | "rijks" | "staedel" | "wellcome" | "nms" | "petitpalais" | "saam" | "smk" | "ycba" | "tepapa" | "fng" | "getty";
 export const COMMONS_AGENT = "Toiles/0.1 (art catalog; https://github.com/GitSquared)";
 export const TE_PAPA_RIGHTS = "No Known Copyright Restrictions";
 export const OPEN_LICENSES = ["CC0", "Public Domain Mark 1.0", TE_PAPA_RIGHTS] as const;
@@ -49,6 +50,17 @@ function parse(value: string): URL | null {
 
 function plain(url: URL) {
   return !url.search && !url.hash && !url.username && !url.password;
+}
+
+const finnishImageUrls = new Set(finnishNationalGallery.map(({ image }) => image));
+const finnishImageAllowed = (value: string) => finnishImageUrls.has(value);
+
+function gettyImage(value: string, size: string) {
+  const url = parse(value);
+  return !!url && url.origin === "https://media.getty.edu" && plain(url)
+    && /^\/iiif\/image\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/full\//.exec(url.pathname)?.[0]
+      === url.pathname.slice(0, -(`${size}/0/default.jpg`.length))
+    && url.pathname.endsWith(`/${size}/0/default.jpg`);
 }
 
 // Only documented open-access programs with explicit image-level rights evidence.
@@ -265,6 +277,18 @@ export const SOURCES: Record<SourceId, SourceRules> = {
         && plain(url);
     },
   },
+  getty: {
+    id: "getty",
+    sourceName: "J. Paul Getty Museum",
+    licenses: ["CC0"],
+    sourcePage: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://www.getty.edu"
+        && /^\/art\/collection\/object\/[0-9A-Z]{6}$/.test(url.pathname) && plain(url);
+    },
+    imageUrl: (value) => gettyImage(value, "1200,"),
+    originalUrl: (value) => gettyImage(value, "4096,"),
+  },
   tepapa: {
     id: "tepapa",
     sourceName: "Museum of New Zealand Te Papa Tongarewa",
@@ -285,6 +309,18 @@ export const SOURCES: Record<SourceId, SourceRules> = {
       return !!url && url.origin === "https://co3-api-mediastorage.s3.ap-southeast-2.amazonaws.com"
         && /^\/[1-9][0-9]{0,11}\/preview$/.test(url.pathname) && plain(url);
     },
+  },
+  fng: {
+    id: "fng",
+    sourceName: "Finnish National Gallery",
+    licenses: ["CC0"],
+    sourcePage: (value) => {
+      const url = parse(value);
+      return !!url && url.origin === "https://www.kansallisgalleria.fi"
+        && /^\/en\/object\/[1-9][0-9]{0,11}$/.test(url.pathname) && plain(url);
+    },
+    imageUrl: finnishImageAllowed,
+    originalUrl: finnishImageAllowed,
   },
   ycba: {
     id: "ycba",

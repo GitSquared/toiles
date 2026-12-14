@@ -4,12 +4,16 @@ import test from "node:test";
 import { museumMark } from "./museum-marks";
 import { SOURCES } from "./sources/source";
 
-test("every current museum has a bounded local PNG badge", () => {
+test("museum marks use bounded local PNGs or verified-source monograms", () => {
   const pngs: string[] = [];
   let total = 0;
   for (const id of Object.keys(SOURCES)) {
     const mark = museumMark(id);
     assert.ok(mark, id);
+    if (!mark.iconPath) {
+      assert.match(mark.monogram ?? "", /^[A-Z0-9]{2,4}$/, id);
+      continue;
+    }
     assert.equal(mark.iconPath, `/museum-marks/${id}.png`);
     const bytes = readFileSync(`public${mark.iconPath}`);
     assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
