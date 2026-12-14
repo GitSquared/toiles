@@ -19,10 +19,13 @@ export const ALTERNATE_CURATOR_MODEL = "google/gemini-3.1-flash-lite";
 // landscape, so only the visual ranker decides aesthetic fit. It may inspect
 // unknown subjects but may not override a people-first source.
 export const LANDSCAPE_MIN_RATIO = 1.1;
+// Allow ultrawide desktop compositions without treating panoramic scrolls as wallpapers.
+const LANDSCAPE_MAX_RATIO = 3;
 export function hasLandscapeShape(value: { width: number | null; height: number | null }): boolean {
   const { width, height } = value;
   if (width == null || height == null || height <= 0) return false;
-  return width > height && width / height >= LANDSCAPE_MIN_RATIO;
+  const ratio = width / height;
+  return ratio >= LANDSCAPE_MIN_RATIO && ratio <= LANDSCAPE_MAX_RATIO;
 }
 
 /** The model may see a wide work that is not people-first. */
@@ -106,7 +109,7 @@ async function prepareShortlist(candidates: Candidate[], load: ThumbnailLoader) 
   const shortlist = await Promise.all(modelCandidates(candidates).map(async (candidate) => {
     try {
       const thumbnail = await load(candidate);
-      if (!thumbnail) return candidate;
+      if (!thumbnail || !hasLandscapeShape(thumbnail)) return candidate;
       thumbnails.set(candidate.id, thumbnail.jpeg);
       return {
         ...candidate,

@@ -4,6 +4,10 @@ const excludedIds = new Set([
   "cma-147016", // Virgin and Child in a Landscape
   "cma-98000", // Beach Scene
   "met-439343", // Copenhagen Harbor by Moonlight
+  "cma-135964", // Text-heavy scroll
+  "met-36090", // Text dominates the composition
+  "smk-398", // Frame and calibration target visible
+  "cma-136296", // Extreme scroll aspect ratio
 ]);
 
 export function isEditoriallyExcluded(id: string): boolean {
