@@ -2,7 +2,7 @@ const weave = [[53,13,1.8,0.95],[60,13,1.2,0.72],[67,13,0.85,0.39],[53,20,1.25,0
 const curatorWeave = [[46,6,1.25,0.78],[53,6,1,0.53],[60,6,0.7,0.35]] as const;
 
 export function TrameMark({ curator = false, className }: { curator?: boolean; className?: string }) {
-  return <svg className={className} viewBox="9 6 62 50" fill="none" aria-hidden="true" focusable="false">
+  return <svg className={className} viewBox={curator ? "9 3 62 53" : "9 6 62 50"} fill="none" aria-hidden="true" focusable="false">
     <g stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
       <path d="M45 13H14V49H60V34" />
       {curator && <path d="M38 31h9m-4.5-4.5v9" />}
