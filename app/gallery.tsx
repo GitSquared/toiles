@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { flushSync } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { filterHref, galleryParams, paintingHref } from "../lib/gallery-filter";
 import { GALLERY_PAGE_SIZE, type GalleryPage } from "../lib/gallery-page";
-import { blurPlaceholder } from "../lib/painting-blurhash";
-import { artworkUrl, type Painting } from "../lib/paintings";
+import { type Painting } from "../lib/paintings";
+import { ArtworkImage, PaintingCard } from "./painting-card";
 import { GallerySkeleton } from "./gallery-skeleton";
 
 function sourceLink(url: string): string | undefined {
@@ -18,49 +17,6 @@ function sourceLink(url: string): string | undefined {
     // Older entries may have no usable link.
   }
   return undefined;
-}
-
-function ArtworkImage({ src, priority = false, painting }: { src: string; priority?: boolean; painting: Painting }) {
-  const [unavailable, setUnavailable] = useState(false);
-  const placeholder = blurPlaceholder(painting.blurHash);
-  return unavailable ? (
-    <span className="missing-image">Image unavailable</span>
-  ) : placeholder && painting.width && painting.height ? (
-    <Image unoptimized src={src} width={painting.width} height={painting.height} alt=""
-      loading={priority ? "eager" : "lazy"} placeholder="blur" blurDataURL={placeholder}
-      onError={() => setUnavailable(true)} />
-  ) : (
-    // Saved catalog URLs may be private app routes or approved museum URLs.
-    // Avoid having the Next.js optimizer fetch arbitrary catalog hosts.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" decoding="async" loading={priority ? "eager" : "lazy"} onError={() => setUnavailable(true)} />
-  );
-}
-
-// Match the gallery frame widths: one column on phones, two up to 55rem,
-// then three inside the capped shell. The frame reserves 4:3 before loading.
-const PREVIEW_SIZES = "(max-width: 34rem) calc(100vw - 2rem), (max-width: 55rem) calc((100vw - 4.52rem) / 2), (min-width: 91rem) 27.2rem, calc((100vw - 9.6rem) / 3)";
-
-function PaintingPreview({ painting }: { painting: Painting }) {
-  const [optimizedFailed, setOptimizedFailed] = useState(false);
-  const localOriginal = artworkUrl(painting.id, painting.imageRevision);
-  if (optimizedFailed || painting.imageUrl !== localOriginal) {
-    return <ArtworkImage src={painting.thumbnailUrl || painting.imageUrl} painting={painting} />;
-  }
-  const placeholder = blurPlaceholder(painting.blurHash);
-  return (
-    <Image
-      src={localOriginal}
-      placeholder={placeholder ? "blur" : "empty"}
-      blurDataURL={placeholder}
-      alt=""
-      fill
-      sizes={PREVIEW_SIZES}
-      quality={75}
-      loading="lazy"
-      onError={() => setOptimizedFailed(true)}
-    />
-  );
 }
 
 export function Gallery({
@@ -252,20 +208,7 @@ export function Gallery({
                   });
                 }}
               >
-                <span
-                  className="painting-frame"
-                  id={`painting-frame-${painting.id}`}
-                  data-morph={!selected && morphId === painting.id ? true : undefined}
-                >
-                  <PaintingPreview key={painting.imageUrl} painting={painting} />
-                  <span className="zoom-indicator" aria-hidden="true">↗</span>
-                </span>
-                <span className="painting-info">
-                  <span className="painting-title">{painting.title}</span>
-                  <span className="painting-meta">
-                    {[painting.artist, painting.date].filter(Boolean).join(" · ") || painting.sourceName}
-                  </span>
-                </span>
+                <PaintingCard painting={painting} frameId={`painting-frame-${painting.id}`} morph={!selected && morphId === painting.id} />
               </Link>
             </li>
           ))}

@@ -6,6 +6,7 @@ import { blurPlaceholder } from "../lib/painting-blurhash";
 import { isoWeekLabel, type CuratorDrop } from "../lib/home-editorial";
 import { previewRailImage, type PreviewCuratorDrop } from "../lib/preview-curator-drop";
 
+import { PaintingCard } from "./painting-card";
 import { CuratorRail } from "./curator-rail";
 import { SiteNav } from "./site-nav";
 
@@ -66,11 +67,14 @@ export function CuratorShelf({ drop, previewDrop, previewPaintings, filters }: {
       {latest.length > 0 && <CuratorRail label={preview ? "Preview sample paintings" : "From the latest drop"}>
         {latest.map((painting) => <li key={painting.id}>
           {"href" in painting
-            ? <a href={painting.href} aria-label={painting.title} className="curator-shelf-picture">
-                <img src={previewRailImage(painting, 512)} srcSet={([384, 512, 768, 1024] as const).map((width) => `${previewRailImage(painting, width)} ${width}w`).join(", ")} sizes={railSizes} loading="lazy" decoding="async" alt="" />
+            ? <a href={painting.href} aria-label={painting.title} className="painting">
+                <PaintingCard painting={painting} sizes={railSizes} publishedImage={{
+                  src: previewRailImage(painting, 512),
+                  srcSet: ([384, 512, 768, 1024] as const).map((width) => `${previewRailImage(painting, width)} ${width}w`).join(", "),
+                }} />
               </a>
-            : <Link href={paintingHref(painting.id, filters)} scroll={false} aria-label={painting.title} className="curator-shelf-picture">
-                <Image src={painting.imageUrl} unoptimized={painting.imageUrl !== artworkUrl(painting.id, painting.imageRevision)} fill sizes={railSizes} alt="" />
+            : <Link href={paintingHref(painting.id, filters)} scroll={false} aria-label={painting.title} className="painting">
+                <PaintingCard painting={painting} sizes={railSizes} />
               </Link>}
 
         </li>)}

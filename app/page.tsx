@@ -5,7 +5,7 @@ import { readCatalogState } from "../lib/catalog";
 import { dailyPainting } from "../lib/home-editorial";
 import { previewRailImage, readPreviewCuratorDrop } from "../lib/preview-curator-drop";
 import { MUSEUM_MARKS } from "../lib/museum-marks";
-import { artworkUrl } from "../lib/paintings";
+import { PaintingCard } from "./painting-card";
 import { galleryShareMetadata } from "../lib/share-metadata";
 import { CuratorShelf, DailyHero } from "./daily-hero";
 import { DEFAULT_FILTERS, filterHref, type GalleryQuery } from "../lib/gallery-filter";
@@ -63,18 +63,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <ul className="grid home-teaser-grid">
             {teaser.map((painting) => <li key={painting.id}>
               <Link href={`/paintings/${painting.id}`} className="painting" prefetch={false}>
-                <span className="painting-frame"><Image src={painting.imageUrl} fill alt="" sizes="(max-width: 34rem) 90vw, (max-width: 55rem) 45vw, 30vw" unoptimized={painting.imageUrl !== artworkUrl(painting.id, painting.imageRevision)} /></span>
-                <span className="painting-info"><span className="painting-title">{painting.title}</span></span>
+                <PaintingCard painting={painting} sizes="(max-width: 34rem) 90vw, (max-width: 55rem) 45vw, (max-width: 116rem) 32vw, 36rem" />
               </Link>
             </li>)}
             {publishedExtras.map((painting) => <li key={painting.id}>
               <a href={painting.href} className="painting">
-                <span className="painting-frame"><img src={previewRailImage(painting, 768)} loading="lazy" decoding="async" alt="" /></span>
-                <span className="painting-info"><span className="painting-title">{painting.title}</span></span>
+                <PaintingCard painting={painting} publishedImage={{ src: previewRailImage(painting, 768) }} />
               </a>
             </li>)}
           </ul>
-          <div className="home-teaser-cta"><a href="/collection">See the full collection <span aria-hidden="true">↗</span></a></div>
+          <div className="home-teaser-cta"><a href="/collection">See the full collection</a></div>
         </div>
       </section>}
     </div>
