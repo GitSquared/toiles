@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { galleryPage } from "./gallery-page";
+import { galleryPage, type GalleryPage } from "./gallery-page";
 import { previewGalleryOrder, previewGallerySeed } from "./preview-gallery-order";
 
 test("Paris daily shuffle stays stable and pagination visits every painting once", () => {
@@ -20,7 +20,7 @@ test("Paris daily shuffle stays stable and pagination visits every painting once
     const joined = [...first.items];
     let cursor = first.next;
     while (cursor) {
-      const next = galleryPage(previewGalleryOrder(fixture, day), q, cursor);
+      const next: GalleryPage<(typeof fixture)[number]> | null = galleryPage(previewGalleryOrder(fixture, day), q, cursor);
       assert.ok(next);
       joined.push(...next.items);
       cursor = next.next;
@@ -44,7 +44,7 @@ test("snapshot points only to public artwork and paginates without omissions", a
   const joined = [...galleryPage(order).items];
   let cursor = galleryPage(order).next;
   while (cursor) {
-    const slice = galleryPage(order, {}, cursor);
+    const slice: GalleryPage<(typeof snapshot)[number]> | null = galleryPage(order, {}, cursor);
     assert.ok(slice);
     joined.push(...slice.items);
     cursor = slice.next;
