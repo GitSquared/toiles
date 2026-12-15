@@ -54,7 +54,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <p>Toiles collects atmospheric paintings from open-access museum collections and brings them to your desktop. There’s a different painting on the wall every day. Each week, the Curator looks through museum archives for landscapes worth living with.</p>
         </div>
       </section>
-      <CuratorShelf drop={drop} previewDrop={previewDrop} previewPaintings={process.env.VERCEL_ENV === "preview" ? paintings.slice(0, 5) : undefined} filters={DEFAULT_FILTERS} />
+      <CuratorShelf drop={drop} previewDrop={previewDrop} previewPaintings={process.env.VERCEL_ENV === "preview" ? paintings : undefined} filters={DEFAULT_FILTERS} />
       {paintings.length > 0 && <section className="home-collection" aria-labelledby="collection-teaser-title">
         <h2 id="collection-teaser-title">From the collection</h2>
         <div className="home-teaser">

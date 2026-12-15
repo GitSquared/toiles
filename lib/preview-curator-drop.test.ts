@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { previewRailImage, readPreviewCuratorDrop } from "./preview-curator-drop";
+import { matchingPublishedPainting, previewRailImage, readPreviewCuratorDrop } from "./preview-curator-drop";
 
 const origin = "https://toiles.gaby.dev";
 const item = { id: "getty-ABCD12", title: "Test", imageUrl: origin + "/api/art/getty-ABCD12/" + "a".repeat(64), href: origin + "/paintings/getty-ABCD12" };
@@ -43,4 +43,11 @@ test("the preview rail uses a canonical 384px derivative, not the original", () 
   assert.equal(url.searchParams.get("url"), new URL(item.imageUrl).pathname);
   assert.equal(url.searchParams.get("w"), "384");
   assert.throws(() => previewRailImage({ ...item, imageUrl: "https://other.invalid/image.jpg" }));
+});
+
+test("weekly preview uses a placeholder only for the exact published scan", () => {
+  const match = { id: item.id, imageUrl: item.imageUrl, blurHash: "sample" };
+  assert.equal(matchingPublishedPainting(item, [match]), match);
+  assert.equal(matchingPublishedPainting(item, [{ ...match, imageUrl: match.imageUrl.replace(/a{64}$/, "b".repeat(64)) }]), undefined);
+  assert.equal(matchingPublishedPainting(item, [{ ...match, blurHash: undefined }]), undefined);
 });

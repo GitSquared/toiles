@@ -10,7 +10,8 @@ test("Paris daily shuffle stays stable and pagination visits every painting once
   const time = new Date("2026-12-15T23:59:00Z");
   const day = previewGallerySeed("preview", time)!;
   assert.equal(day, "2026-12-16");
-  assert.equal(previewGallerySeed("production", time), undefined);
+  assert.equal(previewGallerySeed("production", time), day);
+  assert.equal(previewGallerySeed("development", time), undefined);
   const order = previewGalleryOrder(fixture, day);
   assert.notDeepEqual(order, fixture);
   assert.deepEqual(order, previewGalleryOrder(fixture, day));

@@ -4,7 +4,7 @@ import { artworkUrl, type Painting } from "../lib/paintings";
 import { DEFAULT_FILTERS, paintingHref, type GalleryFilters } from "../lib/gallery-filter";
 import { blurPlaceholder } from "../lib/painting-blurhash";
 import { isoWeekLabel, type CuratorDrop } from "../lib/home-editorial";
-import { previewRailImage, type PreviewCuratorDrop } from "../lib/preview-curator-drop";
+import { previewRailImage, matchingPublishedPainting, type PreviewCuratorDrop } from "../lib/preview-curator-drop";
 
 import { PaintingCard } from "./painting-card";
 import { CuratorRail } from "./curator-rail";
@@ -56,7 +56,7 @@ export function CuratorShelf({ drop, previewDrop, previewPaintings, filters }: {
 }) {
   const published = previewDrop ?? drop;
   const preview = !published && Boolean(previewPaintings?.length);
-  const latest = published?.paintings ?? previewPaintings ?? [];
+  const latest = published?.paintings ?? previewPaintings?.slice(0, 5) ?? [];
   return (
     <section className="curator-shelf" id="curator" aria-labelledby="curator-title">
       <div>
@@ -64,10 +64,12 @@ export function CuratorShelf({ drop, previewDrop, previewPaintings, filters }: {
         {published ? <p className="curator-shelf-date"><time dateTime={published.day}>{isoWeekLabel(published.day)}</time></p> : <p>{preview ? "Sample paintings for this preview." : "New museum finds join the collection every week."}</p>}
       </div>
       {latest.length > 0 && <CuratorRail label={preview ? "Preview sample paintings" : "From the latest drop"}>
-        {latest.map((painting) => <li key={painting.id}>
+        {latest.map((painting) => {
+          const matching = "href" in painting ? matchingPublishedPainting(painting, previewPaintings ?? []) : undefined;
+          return <li key={painting.id}>
           {"href" in painting
             ? <a href={painting.href} aria-label={painting.title} className="painting">
-                <PaintingCard painting={painting} publishedImage={{
+                <PaintingCard painting={matching ?? painting} publishedImage={matching ? undefined : {
                   src: previewRailImage(painting, 512),
                   srcSet: ([384, 512, 768, 1024] as const).map((width) => `${previewRailImage(painting, width)} ${width}w`).join(", "),
                 }} />
@@ -76,7 +78,8 @@ export function CuratorShelf({ drop, previewDrop, previewPaintings, filters }: {
                 <PaintingCard painting={painting} />
               </Link>}
 
-        </li>)}
+        </li>;
+        })}
       </CuratorRail>}
     </section>
   );

@@ -24,6 +24,13 @@ const responseSchema = z.strictObject({
 });
 export type PreviewCuratorDrop = NonNullable<z.infer<typeof responseSchema>["drop"]>;
 
+// Reuse a public snapshot's placeholder only for the exact published scan.
+export function matchingPublishedPainting<T extends { id: string; imageUrl: string; blurHash?: string }>(
+  item: PreviewCuratorDrop["paintings"][number], catalog: readonly T[],
+): T | undefined {
+  return catalog.find(painting => painting.id === item.id && painting.imageUrl === item.imageUrl && painting.blurHash);
+}
+
 export function previewRailImage(item: PreviewCuratorDrop["paintings"][number], width: 384 | 512 | 768 | 1024 = 384): string {
   const validated = itemSchema.parse(item);
   const pathname = new URL(validated.imageUrl).pathname;
