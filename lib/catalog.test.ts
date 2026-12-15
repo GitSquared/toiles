@@ -11,9 +11,12 @@ test("without Blob credentials the gallery serves the open sample catalog", asyn
   const previous = process.env.BLOB_READ_WRITE_TOKEN;
   delete process.env.BLOB_READ_WRITE_TOKEN;
   try {
-    const paintings = await readCatalog();
+    const paintings = await readCatalog("production");
     assert.ok(paintings.length > 0);
     assert.deepEqual(paintings, fixturePaintings);
+    const preview = await readCatalog("preview");
+    assert.equal(preview.length, 125);
+    assert.ok(preview.every(({ imageUrl }) => imageUrl.startsWith("https://toiles.gaby.dev/api/art/")));
   } finally {
     if (previous !== undefined) process.env.BLOB_READ_WRITE_TOKEN = previous;
   }

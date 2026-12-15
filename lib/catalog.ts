@@ -164,8 +164,8 @@ function publicPainting(item: Catalog["paintings"][number]): Painting {
   return { ...item, imageUrl: artworkUrl(item.id, item.imageRevision) };
 }
 
-async function readGalleryCatalog(): Promise<{ paintings: Painting[]; drop?: CuratorDrop }> {
-  if (process.env.VERCEL_ENV === "preview") {
+async function readGalleryCatalog(environment = process.env.VERCEL_ENV): Promise<{ paintings: Painting[]; drop?: CuratorDrop }> {
+  if (environment === "preview") {
     // Public, dated snapshot only; preview never needs production Blob access.
     // Build-time snapshot is allowlisted from the public gallery. Do not bind it
     // to the source adapters on this branch: production can know newer museums.
@@ -190,8 +190,8 @@ async function readGalleryCatalog(): Promise<{ paintings: Painting[]; drop?: Cur
   }
 }
 
-export async function readCatalog(): Promise<Painting[]> {
-  return (await readGalleryCatalog()).paintings;
+export async function readCatalog(environment?: string): Promise<Painting[]> {
+  return (await readGalleryCatalog(environment)).paintings;
 }
 
 // A missing or unreadable store is a gallery-level state, not a page error.
