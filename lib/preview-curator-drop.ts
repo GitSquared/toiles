@@ -24,10 +24,10 @@ const responseSchema = z.strictObject({
 });
 export type PreviewCuratorDrop = NonNullable<z.infer<typeof responseSchema>["drop"]>;
 
-export function previewRailImage(item: PreviewCuratorDrop["paintings"][number]): string {
+export function previewRailImage(item: PreviewCuratorDrop["paintings"][number], width: 384 | 512 | 768 | 1024 = 384): string {
   const validated = itemSchema.parse(item);
   const pathname = new URL(validated.imageUrl).pathname;
-  return `${origin}/_next/image?url=${encodeURIComponent(pathname)}&w=384&q=75`;
+  return `${origin}/_next/image?url=${encodeURIComponent(pathname)}&w=${width}&q=75`;
 }
 
 async function boundedJson(response: Response): Promise<unknown> {
@@ -70,3 +70,4 @@ export async function readPreviewCuratorDrop(
     return undefined;
   }
 }
+

@@ -17,3 +17,13 @@ export function isNewThisWeek(day: string, now = new Date()): boolean {
   const days = (Date.parse(dayFormatter.format(now)) - Date.parse(day)) / dayMs;
   return days >= 0 && days < 7;
 }
+
+/** ISO weeks run Monday–Sunday; week 1 contains the year's first Thursday. */
+export function isoWeekLabel(day: string): string {
+  const thursday = new Date(`${day}T00:00:00Z`);
+  if (!Number.isFinite(thursday.getTime())) return day;
+  thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7));
+  const year = thursday.getUTCFullYear();
+  const week = Math.ceil(((thursday.getTime() - Date.UTC(year, 0, 1)) / dayMs + 1) / 7);
+  return `Week ${week}, ${year}`;
+}

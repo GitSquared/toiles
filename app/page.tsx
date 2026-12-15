@@ -26,13 +26,20 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   ]);
   const page = galleryPage(paintings, query);
   if (query.source || query.painter || query.period) redirect(filterHref(page.filters));
-  const museums = [MUSEUM_MARKS.cma, MUSEUM_MARKS.met, MUSEUM_MARKS.tepapa, MUSEUM_MARKS.smk, MUSEUM_MARKS.rijks, MUSEUM_MARKS.nga];
+  const museums = [
+    MUSEUM_MARKS.nms, MUSEUM_MARKS.tepapa, MUSEUM_MARKS.cma, MUSEUM_MARKS.wellcome,
+    MUSEUM_MARKS.ycba, MUSEUM_MARKS.met, MUSEUM_MARKS.smk, MUSEUM_MARKS.staedel,
+    MUSEUM_MARKS.nga, MUSEUM_MARKS.rijks, MUSEUM_MARKS.petitpalais, MUSEUM_MARKS.saam,
+  ];
   return <main>
     <DailyHero painting={dailyPainting(paintings)} />
-    <div className="shell">
+    <div className="shell home-shell">
       <section id="about" className="home-about" aria-labelledby="about-title">
         <div className="curator-illustration" aria-hidden="true">
-          <svg width="288" height="288" viewBox="0 0 288 288" fill="none">
+          <div className="curator-museum-grid">
+            {museums.map(({ iconPath }) => <Image key={iconPath} src={iconPath} alt="" width={48} height={48} unoptimized className="curator-museum" />)}
+          </div>
+          <svg className="curator-frame" width="288" height="288" viewBox="0 0 288 288" fill="none">
             <path d="M36 36h216v216H36z" stroke="currentColor" strokeOpacity=".67" />
             <path d="M42 42h204v204H42z" stroke="currentColor" strokeOpacity=".35" />
             <g transform="translate(0 51)">
@@ -41,7 +48,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <circle cx="158" cy="73" r="4" fill="currentColor" />
             </g>
           </svg>
-          {museums.map(({ iconPath }, index) => <Image key={iconPath} src={iconPath} alt="" width={32} height={32} unoptimized className={`curator-museum curator-museum-${index}`} />)}
         </div>
         <div>
           <h2 id="about-title">An open window onto art</h2>
