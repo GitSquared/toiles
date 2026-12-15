@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cache } from "react";
 import { readCatalogState } from "../lib/catalog";
 import { dailyPainting } from "../lib/home-editorial";
+import { readPreviewCuratorDrop } from "../lib/preview-curator-drop";
 import { MUSEUM_MARKS } from "../lib/museum-marks";
 import { artworkUrl } from "../lib/paintings";
 import { galleryShareMetadata } from "../lib/share-metadata";
@@ -20,7 +21,9 @@ export async function generateMetadata() {
 }
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<GalleryQuery> }) {
-  const [{ paintings, drop }, query] = await Promise.all([loadCatalog(), searchParams]);
+  const [{ paintings, drop }, query, previewDrop] = await Promise.all([
+    loadCatalog(), searchParams, readPreviewCuratorDrop(),
+  ]);
   const page = galleryPage(paintings, query);
   if (query.source || query.painter || query.period) redirect(filterHref(page.filters));
   const museums = [MUSEUM_MARKS.cma, MUSEUM_MARKS.met, MUSEUM_MARKS.tepapa, MUSEUM_MARKS.smk, MUSEUM_MARKS.rijks, MUSEUM_MARKS.nga];
@@ -29,11 +32,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     <div className="shell">
       <section id="about" className="home-about" aria-labelledby="about-title">
         <div className="curator-illustration" aria-hidden="true">
-          <svg width="288" height="188" viewBox="0 0 288 188" fill="none">
-            <ellipse cx="144" cy="94" rx="112" ry="76" stroke="currentColor" strokeDasharray="3 5" />
-            <path d="M111 115V80a33 33 0 0 1 66 0v35H111Z" stroke="currentColor" strokeWidth="2"/>
-            <path d="m112 100 19-17 15 13 13-9 17 13M144 116v22m-9-9h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            <circle cx="158" cy="73" r="4" fill="currentColor" />
+          <svg width="288" height="288" viewBox="0 0 288 288" fill="none">
+            <path d="M36 36h216v216H36z" stroke="currentColor" strokeOpacity=".67" />
+            <path d="M42 42h204v204H42z" stroke="currentColor" strokeOpacity=".35" />
+            <g transform="translate(0 51)">
+              <path d="M111 115V80a33 33 0 0 1 66 0v35H111Z" stroke="currentColor" strokeWidth="2"/>
+              <path d="m112 100 19-17 15 13 13-9 17 13M144 116v22m-9-9h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              <circle cx="158" cy="73" r="4" fill="currentColor" />
+            </g>
           </svg>
           {museums.map(({ iconPath }, index) => <Image key={iconPath} src={iconPath} alt="" width={32} height={32} unoptimized className={`curator-museum curator-museum-${index}`} />)}
         </div>
@@ -42,7 +48,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <p>Toiles collects atmospheric paintings from open-access museum collections and brings them to your desktop. There’s a different painting on the wall every day. Each week, the Curator looks through museum archives for landscapes worth living with.</p>
         </div>
       </section>
-      <CuratorShelf drop={drop} previewPaintings={process.env.VERCEL_ENV === "preview" ? paintings.slice(0, 5) : undefined} filters={DEFAULT_FILTERS} />
+      <CuratorShelf drop={drop} previewDrop={previewDrop} previewPaintings={process.env.VERCEL_ENV === "preview" ? paintings.slice(0, 5) : undefined} filters={DEFAULT_FILTERS} />
       {paintings.length > 0 && <section className="home-collection" aria-labelledby="collection-teaser-title">
         <h2 id="collection-teaser-title">From the collection</h2>
         <div className="home-teaser">

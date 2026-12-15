@@ -595,12 +595,11 @@ button { font: inherit; }
   border: 1px solid var(--rule);
   background: #fff;
 }
-.curator-museum-0 { left: 18%; top: 24%; }
-.curator-museum-1 { left: 49%; top: 10%; }
-.curator-museum-2 { left: 80%; top: 24%; }
-.curator-museum-3 { left: 18%; top: 76%; }
-.curator-museum-4 { left: 49%; top: 90%; }
-.curator-museum-5 { left: 80%; top: 76%; }
+.curator-museum-0, .curator-museum-3 { left: 12.5%; }
+.curator-museum-1, .curator-museum-4 { left: 50%; }
+.curator-museum-2, .curator-museum-5 { left: 87.5%; }
+.curator-museum-0, .curator-museum-1, .curator-museum-2 { top: 12.5%; }
+.curator-museum-3, .curator-museum-4, .curator-museum-5 { top: 87.5%; }
 .home-about h2, .home-collection h2, .curator-shelf h2 {
   margin: 0 0 .65rem;
   font: 400 2.4rem/1.1 var(--serif);
@@ -654,9 +653,16 @@ button { font: inherit; }
   
 }
 @media (width <= 46rem) {
-  :root { --wall-title: 3.5rem; --wall-lede: 1.13rem; }
+  :root { --wall-title: 3.5rem; --wall-lede: 1.13rem; --wall-credit: .625rem; }
   .today-links { gap: .65rem; }
-  .daily-hero-copy { padding-bottom: 2.5rem; }
+  .daily-hero-copy { padding-bottom: 3.5rem; }
+  .daily-hero-credit {
+    justify-self: center;
+    max-width: min(100%, 24rem);
+    padding-inline: 1rem;
+    text-align: center;
+    opacity: 1;
+  }
   .home-about { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding-block: 2.85rem; }
   .curator-illustration { width: 13rem; }
   .curator-shelf-picture { width: 8.5rem; }

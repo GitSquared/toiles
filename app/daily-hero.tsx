@@ -4,6 +4,7 @@ import { artworkUrl, type Painting } from "../lib/paintings";
 import { DEFAULT_FILTERS, paintingHref, type GalleryFilters } from "../lib/gallery-filter";
 import { blurPlaceholder } from "../lib/painting-blurhash";
 import { type CuratorDrop } from "../lib/home-editorial";
+import { previewRailImage, type PreviewCuratorDrop } from "../lib/preview-curator-drop";
 
 import { SiteNav } from "./site-nav";
 
@@ -49,20 +50,28 @@ export function DailyHero({ painting, filters, selected = false }: { painting?: 
 }
 
 const dropDate = new Intl.DateTimeFormat("en", { day: "numeric", month: "long", timeZone: "UTC" });
-export function CuratorShelf({ drop, previewPaintings, filters }: { drop?: CuratorDrop; previewPaintings?: Painting[]; filters: GalleryFilters }) {
-  const preview = !drop && Boolean(previewPaintings?.length);
-  const latest = drop?.paintings ?? previewPaintings ?? [];
+export function CuratorShelf({ drop, previewDrop, previewPaintings, filters }: {
+  drop?: CuratorDrop; previewDrop?: PreviewCuratorDrop; previewPaintings?: Painting[]; filters: GalleryFilters;
+}) {
+  const published = previewDrop ?? drop;
+  const preview = !published && Boolean(previewPaintings?.length);
+  const latest = published?.paintings ?? previewPaintings ?? [];
   return (
     <section className="curator-shelf" id="curator" aria-labelledby="curator-title">
       <div>
         <h2 id="curator-title">Curated this week</h2>
-        {drop ? <p><time dateTime={drop.day}>{dropDate.format(new Date(drop.day))}</time> · {latest.length} {latest.length === 1 ? "painting" : "paintings"} in the latest drop</p> : <p>{preview ? "Sample paintings for this preview." : "New museum finds join the collection every week."}</p>}
+        {published ? <p><time dateTime={published.day}>{dropDate.format(new Date(published.day))}</time> · {latest.length} {latest.length === 1 ? "painting" : "paintings"} in the latest drop</p> : <p>{preview ? "Sample paintings for this preview." : "New museum finds join the collection every week."}</p>}
       </div>
       {latest.length > 0 && <ul aria-label={preview ? "Preview sample paintings" : "From the latest drop"} className="curator-shelf-paintings">
         {latest.map((painting) => <li key={painting.id}>
-          <Link href={paintingHref(painting.id, filters)} scroll={false} aria-label={painting.title} className="curator-shelf-picture">
-            <Image src={painting.imageUrl} unoptimized={painting.imageUrl !== artworkUrl(painting.id, painting.imageRevision)} fill sizes="192px" alt="" />
-          </Link>
+          {"href" in painting
+            ? <a href={painting.href} aria-label={painting.title} className="curator-shelf-picture">
+                <Image src={previewRailImage(painting)} unoptimized fill sizes="192px" alt="" />
+              </a>
+            : <Link href={paintingHref(painting.id, filters)} scroll={false} aria-label={painting.title} className="curator-shelf-picture">
+                <Image src={painting.imageUrl} unoptimized={painting.imageUrl !== artworkUrl(painting.id, painting.imageRevision)} fill sizes="192px" alt="" />
+              </Link>}
+
         </li>)}
       </ul>}
     </section>
