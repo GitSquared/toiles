@@ -35,7 +35,6 @@ export function Collection({
           <h1 id="collection-title">Toiles Collection</h1>
           {paintings.length > 0 && <SourceFilterBar facets={page.facets} filters={page.filters} allCounts={page.allCounts} />}
         </div>
-        {seed && paintings.length > 0 && <p className="painting-meta">Preview snapshot · shuffled daily</p>}
         {paintings.length > 0 ? (
           <Gallery key={`${identity}:${selected?.id ?? ""}`} identity={identity} page={page} seed={seed} selectedPainting={selected} />
         ) : (

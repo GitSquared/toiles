@@ -466,7 +466,6 @@ button { font: inherit; }
 .today-links { display: flex; align-items: center; gap: clamp(.85rem, 2.2vw, 1.85rem); }
 .today-links a { font-size: .83rem; font-weight: 750; padding-block: .55rem; }
 .daily-hero-copy {
-  text-shadow: 0 1px 4px #0e1714dc, 0 1px 16px #0e1714a8;
   align-self: center;
   padding: clamp(2.5rem, 8svh, 7rem) 0;
   max-width: 32rem;
@@ -478,7 +477,6 @@ button { font: inherit; }
 }
 .daily-hero-lede { font-size: clamp(.94rem, 1.6vw, 1.13rem); line-height: 1.5; max-width: 34ch; margin: 0 0 1.35rem; }
 .today-view {
-  text-shadow: none;
   display: inline-flex;
   align-items: center;
   gap: .6rem;
@@ -502,7 +500,6 @@ button { font: inherit; }
   text-decoration: none;
   opacity: .84;
   transition: opacity 180ms ease;
-  text-shadow: 0 1px 5px #0e1714;
 }
 .daily-hero-credit:hover, .daily-hero-credit:focus-visible { opacity: 1; }
 .daily-hero-credit-title span { font-size: .79rem; font-weight: 650; }
@@ -529,7 +526,6 @@ button { font: inherit; }
 }
 @media (prefers-contrast: more) {
   .daily-hero-tint { background: #102017b8; }
-  .today-nav, .daily-hero-credit { text-shadow: 0 1px 3px #000; }
   .daily-hero-credit { opacity: 1; }
 }
 
@@ -546,7 +542,7 @@ button { font: inherit; }
 .daily-hero-credit p { margin: .15rem 0 0; }
 .home-shell { --gallery-column-gap: clamp(1rem, 2.4vw, 2.3rem); --gallery-columns: 3; }
 @media (width > 70rem) {
-  .home-shell, .daily-hero-shell, .site-footer { width: min(100% - 5rem, 112rem); }
+  .daily-hero-shell, .site-footer { width: min(100% - 5rem, 112rem); }
 }
 .home-about {
   display: grid;
@@ -559,7 +555,7 @@ button { font: inherit; }
 .curator-illustration {
   position: relative; display: grid; place-items: center;
   width: min(100%, 22rem); aspect-ratio: 1;
-  color: var(--accent); margin: auto;
+  color: var(--ink); margin: auto;
 }
 .curator-museum-grid {
   position: absolute; inset: 0;
@@ -595,7 +591,7 @@ button { font: inherit; }
 .curator-shelf { padding: 1.7rem 0 2.7rem; border-top: 1px solid var(--rule); }
 .curator-shelf p { margin: 0; color: var(--muted); font-size: .95rem; line-height: 1.4; }
 .curator-shelf .curator-shelf-date { font-size: 1.14rem; }
-.curator-rail { position: relative; margin-top: 1.05rem; }
+.curator-rail { position: relative; margin-top: 1.7rem; }
 .curator-rail::before, .curator-rail::after {
   content: ""; position: absolute; z-index: 1; inset-block: 0 .65rem;
   width: clamp(1.75rem, 5vw, 5rem); pointer-events: none; opacity: 0;
@@ -615,7 +611,7 @@ button { font: inherit; }
 
 .home-collection { padding-top: 1.7rem; border-top: 1px solid var(--rule); }
 .home-teaser { position: relative; }
-.home-teaser-grid { margin-top: 1rem; }
+.home-teaser-grid { margin-top: 1.6rem; }
 .home-teaser-grid > li:nth-last-child(-n+3) .painting-frame { mask-image: linear-gradient(black 32%, transparent 100%); }
 .home-teaser-grid > li:focus-within .painting-frame { mask-image: none !important; }
 .home-teaser-cta { position: relative; display: flex; justify-content: center; margin-top: 1.5rem; }
@@ -631,7 +627,7 @@ button { font: inherit; }
 }
 .home-teaser-cta a:hover { border-color: var(--ink); }
 .collection-page .today-nav { border-bottom: 1px solid var(--rule); }
-.collection-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .75rem; padding: 3.2rem 0 1.3rem; }
+.collection-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .75rem; padding: 3.2rem 0 1.9rem; }
 .collection-heading h1 { margin: 0; font: 400 3.25rem/1.1 var(--serif); letter-spacing: -.04em; }
 .collection-heading .filter-toolbar { margin: 0; }
 .site-footer { align-items: flex-end; margin-inline: auto; padding-block: 2.4rem 3.2rem; }
@@ -641,7 +637,7 @@ button { font: inherit; }
 @media (width <= 70rem) { :root { --wall-title: 4.9rem; --wall-lede: 1.2rem; } }
 @media (width <= 55rem) {
   .home-shell { --gallery-columns: 2; }
-  .home-teaser-grid > li:nth-child(n+7) { display: none; }
+  .home-teaser-grid > li:nth-child(4) .painting-frame { mask-image: none; }
   .home-teaser-grid > li:nth-child(5) .painting-frame, .home-teaser-grid > li:nth-child(6) .painting-frame { mask-image: linear-gradient(black 32%, transparent 100%); }
 
 }

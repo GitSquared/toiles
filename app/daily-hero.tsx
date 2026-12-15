@@ -51,7 +51,6 @@ export function DailyHero({ painting, filters, selected = false }: { painting?: 
   );
 }
 
-const railSizes = "(max-width: 34rem) calc(100vw - 2rem), (max-width: 55rem) 47vw, (max-width: 116rem) 32vw, 36rem";
 export function CuratorShelf({ drop, previewDrop, previewPaintings, filters }: {
   drop?: CuratorDrop; previewDrop?: PreviewCuratorDrop; previewPaintings?: Painting[]; filters: GalleryFilters;
 }) {
@@ -68,13 +67,13 @@ export function CuratorShelf({ drop, previewDrop, previewPaintings, filters }: {
         {latest.map((painting) => <li key={painting.id}>
           {"href" in painting
             ? <a href={painting.href} aria-label={painting.title} className="painting">
-                <PaintingCard painting={painting} sizes={railSizes} publishedImage={{
+                <PaintingCard painting={painting} publishedImage={{
                   src: previewRailImage(painting, 512),
                   srcSet: ([384, 512, 768, 1024] as const).map((width) => `${previewRailImage(painting, width)} ${width}w`).join(", "),
                 }} />
               </a>
             : <Link href={paintingHref(painting.id, filters)} scroll={false} aria-label={painting.title} className="painting">
-                <PaintingCard painting={painting} sizes={railSizes} />
+                <PaintingCard painting={painting} />
               </Link>}
 
         </li>)}

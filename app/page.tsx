@@ -3,13 +3,14 @@ import Link from "next/link";
 import { cache } from "react";
 import { readCatalogState } from "../lib/catalog";
 import { dailyPainting } from "../lib/home-editorial";
-import { previewRailImage, readPreviewCuratorDrop } from "../lib/preview-curator-drop";
+import { readPreviewCuratorDrop } from "../lib/preview-curator-drop";
 import { MUSEUM_MARKS } from "../lib/museum-marks";
 import { PaintingCard } from "./painting-card";
 import { galleryShareMetadata } from "../lib/share-metadata";
 import { CuratorShelf, DailyHero } from "./daily-hero";
 import { DEFAULT_FILTERS, filterHref, type GalleryQuery } from "../lib/gallery-filter";
 import { galleryPage } from "../lib/gallery-page";
+import { previewGalleryOrder, previewGallerySeed } from "../lib/preview-gallery-order";
 import { TrameMark } from "./trame-mark";
 import { redirect } from "next/navigation";
 
@@ -25,12 +26,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const [{ paintings, drop }, query, previewDrop] = await Promise.all([
     loadCatalog(), searchParams, readPreviewCuratorDrop(),
   ]);
-  const page = galleryPage(paintings, query);
+  const page = galleryPage(previewGalleryOrder(paintings, previewGallerySeed()), query);
   if (query.source || query.painter || query.period) redirect(filterHref(page.filters));
-  const teaser = page.items.slice(0, 9);
-  const publishedExtras = (previewDrop?.paintings ?? [])
-    .filter(({ id }) => !teaser.some((painting) => painting.id === id))
-    .slice(0, 9 - teaser.length);
+  const teaser = page.items.slice(0, 6);
   const museums = [
     MUSEUM_MARKS.nms, MUSEUM_MARKS.tepapa, MUSEUM_MARKS.cma, MUSEUM_MARKS.wellcome,
     MUSEUM_MARKS.ycba, MUSEUM_MARKS.met, MUSEUM_MARKS.smk, MUSEUM_MARKS.staedel,
@@ -63,13 +61,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <ul className="grid home-teaser-grid">
             {teaser.map((painting) => <li key={painting.id}>
               <Link href={`/paintings/${painting.id}`} className="painting" prefetch={false}>
-                <PaintingCard painting={painting} sizes="(max-width: 34rem) 90vw, (max-width: 55rem) 45vw, (max-width: 116rem) 32vw, 36rem" />
+                <PaintingCard painting={painting} />
               </Link>
-            </li>)}
-            {publishedExtras.map((painting) => <li key={painting.id}>
-              <a href={painting.href} className="painting">
-                <PaintingCard painting={painting} publishedImage={{ src: previewRailImage(painting, 768) }} />
-              </a>
             </li>)}
           </ul>
           <div className="home-teaser-cta"><a href="/collection">See the full collection</a></div>

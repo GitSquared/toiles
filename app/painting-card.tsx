@@ -28,16 +28,19 @@ const PREVIEW_SIZES = "(max-width: 34rem) calc(100vw - 2rem), (max-width: 55rem)
 
 function PaintingPreview({ painting, sizes }: { painting: Painting; sizes: string }) {
   const [optimizedFailed, setOptimizedFailed] = useState(false);
+  const [optimizedLoaded, setOptimizedLoaded] = useState(false);
+  const placeholder = blurPlaceholder(painting.blurHash);
   const localOriginal = artworkUrl(painting.id, painting.imageRevision);
   if (!optimizedFailed && painting.imageUrl === `https://toiles.gaby.dev${localOriginal}`) {
     const derivative = (width: number) => `https://toiles.gaby.dev/_next/image?url=${encodeURIComponent(localOriginal)}&w=${width}&q=75`;
-    return <img src={derivative(512)} srcSet={[384, 512, 768, 1024].map(width => `${derivative(width)} ${width}w`).join(", ")}
+    return <img src={derivative(512)}
+      style={!optimizedLoaded && placeholder ? { backgroundImage: `url("${placeholder}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
+      onLoad={() => setOptimizedLoaded(true)} srcSet={[384, 512, 768, 1024].map(width => `${derivative(width)} ${width}w`).join(", ")}
       sizes={sizes} loading="lazy" decoding="async" alt="" onError={() => setOptimizedFailed(true)} />;
   }
   if (optimizedFailed || painting.imageUrl !== localOriginal) {
     return <ArtworkImage src={painting.thumbnailUrl || painting.imageUrl} painting={painting} />;
   }
-  const placeholder = blurPlaceholder(painting.blurHash);
   return (
     <Image
       src={localOriginal}
