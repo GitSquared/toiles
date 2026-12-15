@@ -1,15 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { flushSync } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { filterHref, galleryParams, paintingHref } from "../lib/gallery-filter";
 import { GALLERY_PAGE_SIZE, type GalleryPage } from "../lib/gallery-page";
-import { blurPlaceholder } from "../lib/painting-blurhash";
-import { artworkUrl, type Painting } from "../lib/paintings";
+import { type Painting } from "../lib/paintings";
+import { ArtworkImage, PaintingCard } from "./painting-card";
 import { GallerySkeleton } from "./gallery-skeleton";
-import { SourceFilterBar } from "./source-filter";
 
 function sourceLink(url: string): string | undefined {
   try {
@@ -21,53 +19,9 @@ function sourceLink(url: string): string | undefined {
   return undefined;
 }
 
-function ArtworkImage({ src, priority = false, painting }: { src: string; priority?: boolean; painting: Painting }) {
-  const [unavailable, setUnavailable] = useState(false);
-  const placeholder = blurPlaceholder(painting.blurHash);
-  return unavailable ? (
-    <span className="missing-image">Image unavailable</span>
-  ) : placeholder && painting.width && painting.height ? (
-    <Image unoptimized src={src} width={painting.width} height={painting.height} alt=""
-      loading={priority ? "eager" : "lazy"} placeholder="blur" blurDataURL={placeholder}
-      onError={() => setUnavailable(true)} />
-  ) : (
-    // Saved catalog URLs may be private app routes or approved museum URLs.
-    // Avoid having the Next.js optimizer fetch arbitrary catalog hosts.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" decoding="async" loading={priority ? "eager" : "lazy"} onError={() => setUnavailable(true)} />
-  );
-}
-
-// Match the gallery frame widths: one column on phones, two up to 55rem,
-// then three inside the capped shell. The frame reserves 4:3 before loading.
-const PREVIEW_SIZES = "(max-width: 34rem) calc(100vw - 2rem), (max-width: 55rem) calc((100vw - 4.52rem) / 2), (min-width: 91rem) 27.2rem, calc((100vw - 9.6rem) / 3)";
-
-function PaintingPreview({ painting, position }: { painting: Painting; position: number }) {
-  const [optimizedFailed, setOptimizedFailed] = useState(false);
-  const localOriginal = artworkUrl(painting.id, painting.imageRevision);
-  if (optimizedFailed || painting.imageUrl !== localOriginal) {
-    return <ArtworkImage src={painting.thumbnailUrl || painting.imageUrl} painting={painting} priority={position < 3} />;
-  }
-  const placeholder = blurPlaceholder(painting.blurHash);
-  return (
-    <Image
-      src={localOriginal}
-      placeholder={placeholder ? "blur" : "empty"}
-      blurDataURL={placeholder}
-      alt=""
-      fill
-      sizes={PREVIEW_SIZES}
-      quality={75}
-      loading={position < 3 ? "eager" : "lazy"}
-      fetchPriority={position === 0 ? "high" : undefined}
-      onError={() => setOptimizedFailed(true)}
-    />
-  );
-}
-
 export function Gallery({
-  page, identity, selectedPainting,
-}: { page: GalleryPage<Painting>; identity: string; selectedPainting?: Painting }) {
+  page, identity, selectedPainting, seed,
+}: { page: GalleryPage<Painting>; identity: string; selectedPainting?: Painting; seed?: string }) {
   const filters = page.filters;
   const [visible, setVisible] = useState(page.items);
   const [next, setNext] = useState(page.next);
@@ -156,6 +110,7 @@ export function Gallery({
     setError(null);
     const query = galleryParams(filters);
     query.set("after", next);
+    if (seed) query.set("seed", seed);
     try {
       const response = await fetch(`/api/gallery?${query}`, { signal: controller.signal, cache: "no-store" });
       if (response.status === 409) {
@@ -179,7 +134,7 @@ export function Gallery({
         setLoading(false);
       }
     }
-  }, [filters, next, selected, visible]);
+  }, [filters, next, seed, selected, visible]);
 
   useEffect(() => () => {
     request.current?.abort();
@@ -231,11 +186,9 @@ export function Gallery({
 
   return (
     <>
-      <SourceFilterBar facets={page.facets} filters={filters} allCounts={page.allCounts} />
-
       {visible.length > 0 ? (
         <ul className="grid" aria-busy={loading}>
-          {visible.map((painting, index) => (
+          {visible.map((painting) => (
             <li key={painting.id}>
               <Link
                 className="painting"
@@ -256,20 +209,7 @@ export function Gallery({
                   });
                 }}
               >
-                <span
-                  className="painting-frame"
-                  id={`painting-frame-${painting.id}`}
-                  data-morph={!selected && morphId === painting.id ? true : undefined}
-                >
-                  <PaintingPreview key={painting.imageUrl} painting={painting} position={index} />
-                  <span className="zoom-indicator" aria-hidden="true">↗</span>
-                </span>
-                <span className="painting-info">
-                  <span className="painting-title">{painting.title}</span>
-                  <span className="painting-meta">
-                    {[painting.artist, painting.date].filter(Boolean).join(" · ") || painting.sourceName}
-                  </span>
-                </span>
+                <PaintingCard painting={painting} frameId={`painting-frame-${painting.id}`} morph={!selected && morphId === painting.id} />
               </Link>
             </li>
           ))}
@@ -278,7 +218,7 @@ export function Gallery({
       ) : (
         <div className="empty">
           <p className="empty-title">No paintings match these filters.</p>
-          <p><Link href="/">Show all paintings</Link></p>
+          <p><Link href="/collection">Show all paintings</Link></p>
         </div>
       )}
 

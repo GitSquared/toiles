@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { GALLERY_DESCRIPTION, GALLERY_TITLE, TOILES_ORIGIN } from "../lib/share-metadata";
 import { ToilesSpeedInsights } from "./speed-insights";
+import { TrameMark } from "./trame-mark";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,6 +16,10 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     <html lang="en">
       <body>
         {children}
+        <footer className="shell footer site-footer">
+          <div><a href="/" className="site-footer-brand"><TrameMark className="today-mark" />Toiles</a><p>Source and credit accompany every painting.</p></div>
+          <p>Made in Paris by <a href="https://gaby.dev">gaby</a></p>
+        </footer>
         {process.env.VERCEL_ENV === "production" && <ToilesSpeedInsights />}
       </body>
     </html>

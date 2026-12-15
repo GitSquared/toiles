@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
 import type { Painting } from "../lib/paintings";
+import { SiteNav } from "./site-nav";
+import { SourceFilterBar } from "./source-filter";
 import { Gallery } from "./gallery";
 import { galleryPage } from "../lib/gallery-page";
+import { previewGalleryOrder, previewGallerySeed } from "../lib/preview-gallery-order";
 import type { GalleryQuery } from "../lib/gallery-filter";
 
 // The masthead, collection grid and viewer are shared by the gallery home and by
@@ -17,25 +20,23 @@ export function Collection({
   queried?: GalleryQuery;
   selected?: Painting;
 }) {
-  const page = galleryPage(paintings, queried);
+  const seed = previewGallerySeed();
+  const ordered = previewGalleryOrder(paintings, seed);
+  const page = galleryPage(ordered, queried);
   const identity = createHash("sha256")
-    .update(JSON.stringify([page.filters, paintings.map(({ id, artist, date }) => [id, artist, date])]))
+    .update(JSON.stringify([page.filters, ordered.map(({ id, artist, date }) => [id, artist, date])]))
     .digest("base64url");
   return (
-    <main className="shell">
-      <header className="masthead">
-        <p className="eyebrow"><span className="insignia" aria-hidden="true">✦</span> An open art collection</p>
-        <h1>Toiles<span className="period">.</span></h1>
-        <p className="lede">A quiet gallery of paintings, gathered from museum collections.</p>
-      </header>
-
-      <section className="collection" aria-labelledby="collection-title">
-        <div className="section-rule">
-          <h2 className="eyebrow" id="collection-title">The collection</h2>
-          {paintings.length > 0 && <p className="eyebrow collection-count">{page.total} {page.total === 1 ? "painting" : "paintings"}</p>}
+    <main>
+      <div className="shell collection-page">
+      <SiteNav />
+      <section id="collection" className="collection" aria-labelledby="collection-title">
+        <div className="collection-heading">
+          <h1 id="collection-title">Toiles Collection</h1>
+          {paintings.length > 0 && <SourceFilterBar facets={page.facets} filters={page.filters} allCounts={page.allCounts} />}
         </div>
         {paintings.length > 0 ? (
-          <Gallery key={`${identity}:${selected?.id ?? ""}`} identity={identity} page={page} selectedPainting={selected} />
+          <Gallery key={`${identity}:${selected?.id ?? ""}`} identity={identity} page={page} seed={seed} selectedPainting={selected} />
         ) : (
           <div className="empty">
             <p className="empty-title">{unavailable ? "The collection is unavailable." : "Nothing on the walls yet."}</p>
@@ -44,10 +45,7 @@ export function Collection({
         )}
       </section>
 
-      <footer className="footer">
-        <span>Toiles</span>
-        <span>Source and credit accompany every painting.</span>
-      </footer>
+      </div>
     </main>
   );
 }

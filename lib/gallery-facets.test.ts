@@ -50,7 +50,7 @@ test("filter query strings round-trip, compose and preserve accents on artwork l
   const filters = { source: "cma", painter: painterIdOf("Élisabeth  Vigée-Lebrun"), period: "18" };
   assert.deepEqual(galleryQuery(galleryParams(filters)), filters);
   assert.equal(paintingHref("cma-42", filters), "/paintings/cma-42?source=cma&painter=%C3%A9lisabeth+vig%C3%A9e+lebrun&period=18");
-  assert.equal(filterHref(DEFAULT_FILTERS), "/");
+  assert.equal(filterHref(DEFAULT_FILTERS), "/collection");
   assert.equal(painterIdOf("  EC\u0327  "), "eç");
   assert.equal(painterIdOf("Anonymous"), "~unknown");
   assert.deepEqual(galleryQuery(new URLSearchParams("source=cma&painter=a&painter=b&period=18")), { source: "cma", period: "18" });
