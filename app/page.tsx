@@ -3,13 +3,14 @@ import Link from "next/link";
 import { cache } from "react";
 import { readCatalogState } from "../lib/catalog";
 import { dailyPainting } from "../lib/home-editorial";
-import { readPreviewCuratorDrop } from "../lib/preview-curator-drop";
+import { previewRailImage, readPreviewCuratorDrop } from "../lib/preview-curator-drop";
 import { MUSEUM_MARKS } from "../lib/museum-marks";
 import { artworkUrl } from "../lib/paintings";
 import { galleryShareMetadata } from "../lib/share-metadata";
 import { CuratorShelf, DailyHero } from "./daily-hero";
 import { DEFAULT_FILTERS, filterHref, type GalleryQuery } from "../lib/gallery-filter";
 import { galleryPage } from "../lib/gallery-page";
+import { TrameMark } from "./trame-mark";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   ]);
   const page = galleryPage(paintings, query);
   if (query.source || query.painter || query.period) redirect(filterHref(page.filters));
+  const teaser = page.items.slice(0, 9);
+  const publishedExtras = (previewDrop?.paintings ?? [])
+    .filter(({ id }) => !teaser.some((painting) => painting.id === id))
+    .slice(0, 9 - teaser.length);
   const museums = [
     MUSEUM_MARKS.nms, MUSEUM_MARKS.tepapa, MUSEUM_MARKS.cma, MUSEUM_MARKS.wellcome,
     MUSEUM_MARKS.ycba, MUSEUM_MARKS.met, MUSEUM_MARKS.smk, MUSEUM_MARKS.staedel,
@@ -37,17 +42,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <section id="about" className="home-about" aria-labelledby="about-title">
         <div className="curator-illustration" aria-hidden="true">
           <div className="curator-museum-grid">
-            {museums.map(({ iconPath }) => <Image key={iconPath} src={iconPath} alt="" width={48} height={48} unoptimized className="curator-museum" />)}
+            {museums.map(({ iconPath }, index) => {
+              const radius = index % 2 === 0 ? 23 : 38;
+              const angle = index * Math.PI / 6 - Math.PI / 2;
+              return <Image key={iconPath} src={iconPath} alt="" width={48} height={48} unoptimized className="curator-museum"
+                style={{ left: `${50 + radius * Math.cos(angle)}%`, top: `${50 + radius * Math.sin(angle)}%` }} />;
+            })}
           </div>
-          <svg className="curator-frame" width="288" height="288" viewBox="0 0 288 288" fill="none">
-            <path d="M36 36h216v216H36z" stroke="currentColor" strokeOpacity=".67" />
-            <path d="M42 42h204v204H42z" stroke="currentColor" strokeOpacity=".35" />
-            <g transform="translate(0 51)">
-              <path d="M111 115V80a33 33 0 0 1 66 0v35H111Z" stroke="currentColor" strokeWidth="2"/>
-              <path d="m112 100 19-17 15 13 13-9 17 13M144 116v22m-9-9h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              <circle cx="158" cy="73" r="4" fill="currentColor" />
-            </g>
-          </svg>
+          <TrameMark className="curator-frame" curator />
         </div>
         <div>
           <h2 id="about-title">An open window onto art</h2>
@@ -59,11 +61,17 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <h2 id="collection-teaser-title">From the collection</h2>
         <div className="home-teaser">
           <ul className="grid home-teaser-grid">
-            {page.items.slice(0, 9).map((painting) => <li key={painting.id}>
+            {teaser.map((painting) => <li key={painting.id}>
               <Link href={`/paintings/${painting.id}`} className="painting" prefetch={false}>
                 <span className="painting-frame"><Image src={painting.imageUrl} fill alt="" sizes="(max-width: 34rem) 90vw, (max-width: 55rem) 45vw, 30vw" unoptimized={painting.imageUrl !== artworkUrl(painting.id, painting.imageRevision)} /></span>
                 <span className="painting-info"><span className="painting-title">{painting.title}</span></span>
               </Link>
+            </li>)}
+            {publishedExtras.map((painting) => <li key={painting.id}>
+              <a href={painting.href} className="painting">
+                <span className="painting-frame"><img src={previewRailImage(painting, 768)} loading="lazy" decoding="async" alt="" /></span>
+                <span className="painting-info"><span className="painting-title">{painting.title}</span></span>
+              </a>
             </li>)}
           </ul>
           <div className="home-teaser-cta"><a href="/collection">See the full collection <span aria-hidden="true">↗</span></a></div>
