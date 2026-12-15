@@ -20,8 +20,8 @@ function sourceLink(url: string): string | undefined {
 }
 
 export function Gallery({
-  page, identity, selectedPainting,
-}: { page: GalleryPage<Painting>; identity: string; selectedPainting?: Painting }) {
+  page, identity, selectedPainting, seed,
+}: { page: GalleryPage<Painting>; identity: string; selectedPainting?: Painting; seed?: string }) {
   const filters = page.filters;
   const [visible, setVisible] = useState(page.items);
   const [next, setNext] = useState(page.next);
@@ -110,6 +110,7 @@ export function Gallery({
     setError(null);
     const query = galleryParams(filters);
     query.set("after", next);
+    if (seed) query.set("seed", seed);
     try {
       const response = await fetch(`/api/gallery?${query}`, { signal: controller.signal, cache: "no-store" });
       if (response.status === 409) {
@@ -133,7 +134,7 @@ export function Gallery({
         setLoading(false);
       }
     }
-  }, [filters, next, selected, visible]);
+  }, [filters, next, seed, selected, visible]);
 
   useEffect(() => () => {
     request.current?.abort();

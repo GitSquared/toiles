@@ -2,6 +2,7 @@ import { BlobNotFoundError, BlobPreconditionFailedError, get, head, put } from "
 import { z } from "zod";
 import type { CuratorDrop } from "./home-editorial";
 import { visiblePaintings } from "./editorial";
+import previewSnapshot from "../data/preview-gallery-snapshot.json";
 import { fixturePaintings } from "../data/paintings";
 import {
   MAX_BATCH, MAX_CURATOR_SHORTLISTS, MAX_PAINTINGS, artworkUrl, candidateSchema, metadataSchema, type Painting,
@@ -164,6 +165,14 @@ function publicPainting(item: Catalog["paintings"][number]): Painting {
 }
 
 async function readGalleryCatalog(): Promise<{ paintings: Painting[]; drop?: CuratorDrop }> {
+  if (process.env.VERCEL_ENV === "preview") {
+    // Public, dated snapshot only; preview never needs production Blob access.
+    // Build-time snapshot is allowlisted from the public gallery. Do not bind it
+    // to the source adapters on this branch: production can know newer museums.
+    const snapshot = visiblePaintings((previewSnapshot as Painting[]).filter((painting) =>
+      painting.imageUrl === `https://toiles.gaby.dev${artworkUrl(painting.id, painting.imageRevision)}`));
+    if (snapshot.length > 0) return { paintings: snapshot };
+  }
   if (!blobEnabled()) return { paintings: visiblePaintings(fixturePaintings) };
   try {
     const { catalog } = await readStoredCatalog();
