@@ -28,7 +28,7 @@ export function DailyHero({ painting, filters, selected = false }: { painting?: 
       <div className="daily-hero-focus" aria-hidden="true" />
       <div className="daily-hero-tint" aria-hidden="true" />
       <div className="daily-hero-shell">
-        <SiteNav />
+        <SiteNav home />
         <div className="daily-hero-copy">
           <h1>Curated art<br />every day</h1>
           <p className="daily-hero-lede">Toiles curates atmospheric art for your desktop wallpaper</p>
@@ -49,15 +49,16 @@ export function DailyHero({ painting, filters, selected = false }: { painting?: 
 }
 
 const dropDate = new Intl.DateTimeFormat("en", { day: "numeric", month: "long", timeZone: "UTC" });
-export function CuratorShelf({ drop, filters }: { drop?: CuratorDrop; filters: GalleryFilters }) {
-  const latest = drop?.paintings ?? [];
+export function CuratorShelf({ drop, previewPaintings, filters }: { drop?: CuratorDrop; previewPaintings?: Painting[]; filters: GalleryFilters }) {
+  const preview = !drop && Boolean(previewPaintings?.length);
+  const latest = drop?.paintings ?? previewPaintings ?? [];
   return (
     <section className="curator-shelf" id="curator" aria-labelledby="curator-title">
       <div>
         <h2 id="curator-title">Curated this week</h2>
-        {drop ? <p><time dateTime={drop.day}>{dropDate.format(new Date(drop.day))}</time> · {latest.length} {latest.length === 1 ? "painting" : "paintings"} in the latest drop</p> : <p>New museum finds join the collection every week.</p>}
+        {drop ? <p><time dateTime={drop.day}>{dropDate.format(new Date(drop.day))}</time> · {latest.length} {latest.length === 1 ? "painting" : "paintings"} in the latest drop</p> : <p>{preview ? "Sample paintings for this preview." : "New museum finds join the collection every week."}</p>}
       </div>
-      {latest.length > 0 && <ul aria-label="From the latest drop" className="curator-shelf-paintings">
+      {latest.length > 0 && <ul aria-label={preview ? "Preview sample paintings" : "From the latest drop"} className="curator-shelf-paintings">
         {latest.map((painting) => <li key={painting.id}>
           <Link href={paintingHref(painting.id, filters)} scroll={false} aria-label={painting.title} className="curator-shelf-picture">
             <Image src={painting.imageUrl} unoptimized={painting.imageUrl !== artworkUrl(painting.id, painting.imageRevision)} fill sizes="192px" alt="" />

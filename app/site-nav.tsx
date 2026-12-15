@@ -1,12 +1,10 @@
-import Link from "next/link";
-
-export function SiteNav() {
+export function SiteNav({ home = false }: { home?: boolean }) {
   return <nav className="today-nav" aria-label="Toiles">
-    <Link href="/" className="today-brand"><span className="today-mark" aria-hidden="true" />Toiles</Link>
+    <a href={home ? "#today" : "/"} className="today-brand"><span className="today-mark" aria-hidden="true" />Toiles</a>
     <div className="today-links">
-      <Link href="/#about">About</Link>
-      <Link href="/#curator">New this week</Link>
-      <Link href="/collection">Collection</Link>
+      <a href={home ? "#about" : "/#about"}>About</a>
+      <a href={home ? "#curator" : "/#curator"}>New this week</a>
+      <a href="/collection">Collection</a>
     </div>
   </nav>;
 }

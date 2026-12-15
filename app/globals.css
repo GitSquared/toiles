@@ -567,14 +567,13 @@ button { font: inherit; }
 :root {
   --wall-title: 6rem;
   --wall-lede: 1.32rem;
-  --wall-credit: 1rem;
+  --wall-credit: .84rem;
 }
 .daily-hero h1 { font-size: var(--wall-title); white-space: nowrap; }
 .daily-hero-lede { font-size: var(--wall-lede); }
-.daily-hero-credit-title, .daily-hero-credit cite, .daily-hero-credit p {
-  font-family: var(--sans);
-}
-.daily-hero-credit cite { font-size: var(--wall-credit); font-weight: 650; }
+.daily-hero-credit { font: 500 var(--wall-credit)/1.45 var(--sans); }
+.daily-hero-credit-title span, .daily-hero-credit cite, .daily-hero-credit p { font: inherit; }
+.daily-hero-credit p { margin: .15rem 0 0; }
 .home-about {
   display: grid;
   grid-template-columns: minmax(12rem, 19rem) minmax(0, 27rem);
@@ -629,7 +628,7 @@ button { font: inherit; }
 }
 .home-teaser-grid > li:focus-within { mask-image: none !important; }
 .home-teaser-cta { position: relative; display: flex; justify-content: center; margin-top: 1.5rem; }
-.home-teaser:has(li:nth-child(7)) .home-teaser-cta { margin-top: -3rem; }
+
 .home-teaser-cta a {
   color: var(--ink);
   background: var(--paper);
@@ -644,7 +643,7 @@ button { font: inherit; }
 .collection-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .75rem; padding: 3.2rem 0 1.3rem; }
 .collection-heading h1 { margin: 0; font: 400 3.25rem/1.1 var(--serif); letter-spacing: -.04em; }
 .collection-heading .filter-toolbar { margin: 0; }
-.site-footer { padding-block: 2.4rem 3.2rem; }
+.site-footer { margin-inline: auto; padding-block: 2.4rem 3.2rem; }
 .site-footer p { margin: .4rem 0 0; color: var(--muted); font-size: .85rem; }
 .site-footer a { color: inherit; }
 .site-footer-brand { font: 700 1.35rem/1.1 var(--serif); text-decoration: none; }
@@ -652,11 +651,12 @@ button { font: inherit; }
 @media (width <= 55rem) {
   .home-teaser-grid > li:nth-child(n+7) { display: none; }
   .home-teaser-grid:has(> li:nth-child(5)) > li:nth-child(n+5) { mask-image: linear-gradient(black, transparent 95%); }
-  .home-teaser:has(li:nth-child(5)) .home-teaser-cta { margin-top: -3rem; }
+  
 }
 @media (width <= 46rem) {
   :root { --wall-title: 3.5rem; --wall-lede: 1.13rem; }
   .today-links { gap: .65rem; }
+  .daily-hero-copy { padding-bottom: 2.5rem; }
   .home-about { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding-block: 2.85rem; }
   .curator-illustration { width: 13rem; }
   .curator-shelf-picture { width: 8.5rem; }
@@ -665,11 +665,44 @@ button { font: inherit; }
 @media (width <= 34rem) {
   .home-teaser-grid > li:nth-child(n+4) { display: none; }
   .home-teaser-grid:has(> li:nth-child(3)) > li:nth-child(3) { mask-image: linear-gradient(black, transparent 95%); }
-  .home-teaser:has(li:nth-child(3)) .home-teaser-cta { margin-top: -3rem; }
+  
 }
 @media (width <= 24rem) {
   :root { --wall-title: 2.85rem; --wall-lede: 1.06rem; }
   .today-nav { column-gap: .35rem; }
   .today-links { gap: .5rem; }
   .site-footer { flex-wrap: wrap; }
+}
+
+/* Teaser captions do not add height below the frame, so the button can straddle it. */
+.home-teaser-grid .painting { position: relative; }
+.home-teaser-grid .painting-info {
+  position: absolute;
+  inset: auto 0 0;
+  padding: .75rem;
+  color: white;
+  background: linear-gradient(transparent, #111b);
+  opacity: 0;
+}
+.home-teaser-grid .painting:hover .painting-info,
+.home-teaser-grid .painting:focus-visible .painting-info { opacity: 1; }
+.home-teaser-cta { margin-top: 0; translate: 0 -50%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  @view-transition { navigation: auto; types: toiles-page; }
+  :root:active-view-transition-type(toiles-page)::view-transition-old(root) {
+    animation: toiles-page-exit 180ms ease-in both;
+  }
+  :root:active-view-transition-type(toiles-page)::view-transition-new(root) {
+    animation: toiles-page-enter 330ms cubic-bezier(.16, 1, .3, 1) both;
+  }
+}
+@keyframes toiles-page-enter {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes toiles-page-exit {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-12px); }
 }

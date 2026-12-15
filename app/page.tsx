@@ -35,14 +35,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <path d="m112 100 19-17 15 13 13-9 17 13M144 116v22m-9-9h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             <circle cx="158" cy="73" r="4" fill="currentColor" />
           </svg>
-          {museums.map(({ iconPath }, index) => <Image key={iconPath} src={iconPath} alt="" width={32} height={32} className={`curator-museum curator-museum-${index}`} />)}
+          {museums.map(({ iconPath }, index) => <Image key={iconPath} src={iconPath} alt="" width={32} height={32} unoptimized className={`curator-museum curator-museum-${index}`} />)}
         </div>
         <div>
           <h2 id="about-title">An open window onto art</h2>
           <p>Toiles collects atmospheric paintings from open-access museum collections and brings them to your desktop. There’s a different painting on the wall every day. Each week, the Curator looks through museum archives for landscapes worth living with.</p>
         </div>
       </section>
-      <CuratorShelf drop={drop} filters={DEFAULT_FILTERS} />
+      <CuratorShelf drop={drop} previewPaintings={process.env.VERCEL_ENV === "preview" ? paintings.slice(0, 5) : undefined} filters={DEFAULT_FILTERS} />
       {paintings.length > 0 && <section className="home-collection" aria-labelledby="collection-teaser-title">
         <h2 id="collection-teaser-title">From the collection</h2>
         <div className="home-teaser">
@@ -54,7 +54,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               </Link>
             </li>)}
           </ul>
-          <div className="home-teaser-cta"><Link href="/collection">See the full collection <span aria-hidden="true">↗</span></Link></div>
+          <div className="home-teaser-cta"><a href="/collection">See the full collection <span aria-hidden="true">↗</span></a></div>
         </div>
       </section>}
     </div>
