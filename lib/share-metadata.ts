@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { isEditoriallyExcluded } from "./editorial";
 import { artworkUrl, IMAGE_REVISION, PAINTING_ID, type Painting } from "./paintings";
-import { dailyPainting } from "./home-editorial";
 import { sourceForId } from "./sources/source";
 
 export const TOILES_ORIGIN = "https://toiles.gaby.dev";
@@ -74,8 +73,6 @@ export function paintingShareMetadata(painting: Painting) {
   );
 }
 
-export function galleryShareMetadata(paintings: readonly Painting[], now = new Date()) {
-  const featured = dailyPainting(paintings.filter(({ id }) => !isEditoriallyExcluded(id)), now);
-  const image = (featured && artworkShareImage(featured, "daily-v2")) ?? paintings.map((painting) => artworkShareImage(painting, "daily-v2")).find(Boolean);
-  return shareMetadata("/", GALLERY_TITLE, GALLERY_DESCRIPTION, image);
+export function galleryShareMetadata(featured?: Painting) {
+  return shareMetadata("/", GALLERY_TITLE, GALLERY_DESCRIPTION, featured && artworkShareImage(featured, "daily-v2"));
 }

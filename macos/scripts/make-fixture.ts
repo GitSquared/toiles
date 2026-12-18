@@ -9,10 +9,10 @@ import { dailyWallpaper } from "../../lib/daily-wallpaper";
 async function main() {
 const directory = resolve(process.argv[2] ?? "macos/.build/fixture");
 const image = await sharp({ create: { width: 640, height: 400, channels: 3, background: "#456d72" } }).jpeg().toBuffer();
-const manifest = dailyWallpaper([{
+const manifest = dailyWallpaper({
   ...fixturePaintings[0]!, title: "Synthetic integration fixture", width: 640, height: 400,
   imageRevision: createHash("sha256").update(image).digest("hex"), imageBytes: image.length,
-}]);
+});
 if (!manifest) throw new Error("Fixture manifest unavailable");
 await mkdir(directory, { recursive: true });
 await writeFile(resolve(directory, "original.jpg"), image);

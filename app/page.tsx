@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { cache } from "react";
 import { readCatalogState } from "../lib/catalog";
-import { dailyPainting } from "../lib/home-editorial";
+import { displayedDailyPainting } from "../lib/daily-selection";
 import { readPreviewCuratorDrop } from "../lib/preview-curator-drop";
 import { MUSEUM_MARKS } from "../lib/museum-marks";
 import { PaintingCard } from "./painting-card";
@@ -15,16 +15,20 @@ import { TrameMark } from "./trame-mark";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
-const loadCatalog = cache(readCatalogState);
+const loadHome = cache(async () => {
+  const state = await readCatalogState();
+  const sample = process.env.VERCEL_ENV === "preview" || (!process.env.VERCEL_ENV && !process.env.BLOB_READ_WRITE_TOKEN);
+  return { ...state, featured: displayedDailyPainting(state, new Date(), sample) };
+});
 
 export async function generateMetadata() {
-  const { paintings } = await loadCatalog();
-  return galleryShareMetadata(paintings);
+  const { featured } = await loadHome();
+  return galleryShareMetadata(featured);
 }
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<GalleryQuery> }) {
-  const [{ paintings, drop }, query, previewDrop] = await Promise.all([
-    loadCatalog(), searchParams, readPreviewCuratorDrop(),
+  const [{ paintings, drop, featured }, query, previewDrop] = await Promise.all([
+    loadHome(), searchParams, readPreviewCuratorDrop(),
   ]);
   const page = galleryPage(previewGalleryOrder(paintings, previewGallerySeed()), query);
   if (query.source || query.painter || query.period) redirect(filterHref(page.filters));
@@ -35,7 +39,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     MUSEUM_MARKS.nga, MUSEUM_MARKS.rijks, MUSEUM_MARKS.petitpalais, MUSEUM_MARKS.saam,
   ];
   return <main>
-    <DailyHero painting={dailyPainting(paintings)} />
+    <DailyHero painting={featured} />
     <div className="shell home-shell">
       <section id="about" className="home-about" aria-labelledby="about-title">
         <div className="curator-illustration" aria-hidden="true">

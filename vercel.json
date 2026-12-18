@@ -6,6 +6,12 @@
       "schedule": "0 5 * * 0",
       "path": "/api/cron/paintings",
       "requestMethod": "GET"
+    },
+    "daily-wallpaper": {
+      "schedule": "0 21 * * *",
+      "timezone": "Europe/Paris",
+      "path": "/api/cron/daily-wallpaper",
+      "requestMethod": "GET"
     }
   }
 }
