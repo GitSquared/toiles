@@ -5,7 +5,7 @@ import { visiblePaintings } from "./editorial";
 import previewSnapshot from "../data/preview-gallery-snapshot.json";
 import { fixturePaintings } from "../data/paintings";
 import {
-  MAX_BATCH, MAX_CURATOR_SHORTLISTS, MAX_PAINTINGS, artworkUrl, candidateSchema, metadataSchema, type Painting,
+  MAX_BATCH, MAX_CURATOR_SHORTLISTS, MAX_PAINTINGS, PAINTING_ID, artworkUrl, candidateSchema, metadataSchema, type Painting,
 } from "./paintings";
 
 const CATALOG = "catalog/v1.json";
@@ -30,6 +30,7 @@ export type RunSummary = z.infer<typeof runSchema>;
 export const catalogSchema = z.object({
   version: z.literal(1),
   paintings: z.array(metadataSchema).max(MAX_PAINTINGS),
+  dailyPicks: z.array(z.object({ day: dateSchema, id: z.string().regex(PAINTING_ID) })).max(2).optional(),
   // The day is informational; `lastCollectedWeek` is the idempotency key for
   // scheduled runs. Both are optional so pre-weekly catalogs still parse.
   lastCollectedDay: dateSchema.nullable().optional(),
@@ -187,7 +188,7 @@ function publicPainting(item: Catalog["paintings"][number]): Painting {
   return { ...item, imageUrl: artworkUrl(item.id, item.imageRevision) };
 }
 
-async function readGalleryCatalog(environment = process.env.VERCEL_ENV, read = get): Promise<{ paintings: Painting[]; drop?: CuratorDrop }> {
+async function readGalleryCatalog(environment = process.env.VERCEL_ENV, read = get): Promise<{ paintings: Painting[]; drop?: CuratorDrop; dailyPicks?: Catalog["dailyPicks"] }> {
   if (environment === "preview") {
     // Public, dated snapshot only; preview never needs production Blob access.
     // Build-time snapshot is allowlisted from the public gallery. Do not bind it
@@ -207,6 +208,7 @@ async function readGalleryCatalog(environment = process.env.VERCEL_ENV, read = g
       : [];
     return {
       paintings: catalog.paintings.length ? visiblePaintings(catalog.paintings).map(publicPainting) : visiblePaintings(fixturePaintings),
+      dailyPicks: catalog.dailyPicks,
       drop: catalog.lastRun && latest.length > 0 ? { day: catalog.lastRun.day, paintings: latest } : undefined,
     };
   } catch {
@@ -221,7 +223,7 @@ export async function readCatalog(environment?: string, read = get): Promise<Pai
 }
 
 // A missing or unreadable store is a gallery-level state, not a page error.
-export async function readCatalogState(): Promise<{ paintings: Painting[]; unavailable: boolean; drop?: CuratorDrop }> {
+export async function readCatalogState(): Promise<{ paintings: Painting[]; unavailable: boolean; drop?: CuratorDrop; dailyPicks?: Catalog["dailyPicks"] }> {
   try {
     return { ...await readGalleryCatalog(), unavailable: false };
   } catch (error) {

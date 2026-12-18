@@ -1,7 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { fixturePaintings } from "../data/paintings";
-import { dailyPainting } from "./home-editorial";
 import { artworkUrl, type Painting } from "./paintings";
 import { artworkShareImage, galleryShareMetadata, paintingShareMetadata, TOILES_ORIGIN } from "./share-metadata";
 
@@ -35,16 +34,13 @@ test("a painting has an unfiltered production canonical and a versioned, optimiz
 });
 
 test("gallery cards use the daily chooser and preserve approved sample fallbacks", () => {
-  const primary = galleryShareMetadata([preferred]);
+  const primary = galleryShareMetadata(preferred);
   assert.equal(primary.alternates?.canonical, `${TOILES_ORIGIN}/`);
   assert.deepEqual(primary.openGraph?.images, [artworkShareImage(preferred, "daily-v2")]);
-  const now = new Date("2026-12-11T12:00Z");
-  const mixed = [fixture, preferred];
-  assert.deepEqual(galleryShareMetadata(mixed, now).openGraph?.images, [artworkShareImage(dailyPainting(mixed, now)!, "daily-v2")]);
-  const fallback = galleryShareMetadata([fixture]);
+  const fallback = galleryShareMetadata(fixture);
   assert.deepEqual(fallback.openGraph?.images, [{ url: fixture.imageUrl, alt: fixture.title }]);
-  assert.equal(galleryShareMetadata([]).twitter?.card, "summary");
-  assert.equal(galleryShareMetadata([]).openGraph?.images, undefined);
+  assert.equal(galleryShareMetadata().twitter?.card, "summary");
+  assert.equal(galleryShareMetadata().openGraph?.images, undefined);
 });
 
 test("sample cards use approved museum URLs, and retired or unapproved artwork is not used", () => {
@@ -52,7 +48,7 @@ test("sample cards use approved museum URLs, and retired or unapproved artwork i
   assert.equal(artworkShareImage({ ...fixture, imageUrl: "https://example.com/image.jpg" }), undefined);
   const retired = { ...fixture, id: "cma-147016", imageUrl: artworkUrl("cma-147016") };
   assert.equal(artworkShareImage(retired), undefined);
-  assert.equal(galleryShareMetadata([retired]).openGraph?.images, undefined);
+  assert.equal(galleryShareMetadata(retired).openGraph?.images, undefined);
   const anonymous = paintingShareMetadata({ ...fixture, artist: null, date: null });
   assert.equal(anonymous.description, "The Cleveland Museum of Art. CC0.");
 });

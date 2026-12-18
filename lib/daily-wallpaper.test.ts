@@ -1,25 +1,63 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fixturePaintings } from "../data/paintings";
-import { dailyPainting } from "./home-editorial";
+import { displayedDailyPainting, planDailyPicks } from "./daily-selection";
 import { dailyWallpaper } from "./daily-wallpaper";
+import { galleryShareMetadata } from "./share-metadata";
+import { artworkUrl } from "./paintings";
 
-const originals = fixturePaintings.map(p => ({ ...p, imageRevision: "a".repeat(64), imageBytes: 1234 }));
-test("manifest exactly matches the homepage picker across Paris midnight and DST", () => {
-  for (const date of ["2026-12-11T22:59:59Z", "2026-12-11T23:00:00Z", "2026-03-29T22:00:00Z", "2026-10-25T23:00:00Z"]) {
-    const now = new Date(date);
-    const m = dailyWallpaper(originals, now)!;
-    assert.equal(m.id, dailyPainting(originals, now)?.id);
-    assert.equal(m.version, 1);
-    assert.equal(m.imageUrl, `https://toiles.gaby.dev/api/art/${m.id}/${m.revision}`);
-    assert.equal(m.detailUrl, `https://toiles.gaby.dev/paintings/${m.id}`);
-    assert.match(m.attribution, /CC0|Public Domain|Copyright/);
-  }
-  assert.equal(dailyWallpaper(originals, new Date("2026-12-11T23:00:00Z"))!.date, "2026-12-12");
+const originals = fixturePaintings.map(p => {
+  const imageRevision = "a".repeat(64);
+  return { ...p, imageRevision, imageBytes: 1234, imageUrl: artworkUrl(p.id, imageRevision) };
 });
-test("missing original, empty catalog and excluded artwork never advertise a thumbnail", () => {
-  assert.equal(dailyWallpaper([]), null);
-  assert.equal(dailyWallpaper([{ ...originals[0]!, id: "cma-147016" }]), null);
-  assert.equal(dailyWallpaper(fixturePaintings), null);
-  assert.equal(dailyWallpaper([{ ...originals[0]!, imageBytes: undefined }]), null);
+const [first, second] = [originals[0]!, originals[1]!];
+
+test("homepage, share card and Mac manifest use the saved pick across Paris midnight", () => {
+  for (const [before, after] of [
+    ["2026-12-11T22:59:59Z", "2026-12-11T23:00:00Z"],
+    ["2026-03-29T21:59:59Z", "2026-03-29T22:00:00Z"],
+    ["2026-10-25T22:59:59Z", "2026-10-25T23:00:00Z"],
+  ]) {
+    const dailyPicks = planDailyPicks({ paintings: [first, second] }, new Date(before), () => 0)!;
+    for (const [time, expected] of [[before, first], [after, second]] as const) {
+      const now = new Date(time);
+      const featured = displayedDailyPainting({ paintings: originals, dailyPicks }, now);
+      const manifest = dailyWallpaper(featured, now)!;
+      assert.equal(featured?.id, expected.id);
+      assert.equal(manifest.id, expected.id);
+      assert.equal(manifest.version, 1);
+      assert.equal(manifest.imageUrl, `https://toiles.gaby.dev/api/art/${manifest.id}/${manifest.revision}`);
+      assert.equal(manifest.detailUrl, `https://toiles.gaby.dev/paintings/${manifest.id}`);
+      assert.match(manifest.attribution, /CC0|Public Domain|Copyright/);
+      assert.match(JSON.stringify(galleryShareMetadata(featured).openGraph?.images), new RegExp(`/daily-v2/${expected.id}/`));
+    }
+  }
+});
+
+test("retries and publishing more paintings cannot reroll a saved day; taste is not checked twice", () => {
+  const now = new Date("2026-12-11T20:00:00Z");
+  const portrait = { ...first, width: 400, height: 800, subject: "people" as const };
+  const dailyPicks = planDailyPicks({ paintings: [portrait, second] }, now, () => 0)!;
+  assert.equal(dailyPicks[0]?.id, portrait.id);
+  const updated = { paintings: [...originals].reverse(), dailyPicks };
+  assert.deepEqual(planDailyPicks(updated, now, () => 0.99), dailyPicks);
+  assert.equal(displayedDailyPainting(updated, now)?.id, portrait.id);
+  assert.notEqual(dailyPicks[0]?.id, dailyPicks[1]?.id);
+});
+
+test("a missed run keeps the latest valid pick; withdrawn art and thumbnails are not served", () => {
+  const now = new Date("2026-12-13T23:00:00Z");
+  const dailyPicks = [{ day: "2026-12-12", id: first.id }, { day: "2026-12-13", id: second.id }];
+  const featured = displayedDailyPainting({ paintings: originals, dailyPicks }, now);
+  assert.equal(featured?.id, second.id);
+  assert.equal(dailyWallpaper(featured, now)?.date, "2026-12-14");
+  const withdrawn = { ...second, id: "cma-98000" };
+  assert.equal(displayedDailyPainting({ paintings: [first, withdrawn], dailyPicks: [
+    dailyPicks[0]!, { day: "2026-12-13", id: withdrawn.id },
+  ] }, now)?.id, first.id);
+  assert.equal(displayedDailyPainting({ paintings: originals }, now), undefined);
+  assert.equal(dailyWallpaper(withdrawn, now), null);
+  assert.equal(dailyWallpaper({ ...first, imageBytes: undefined }, now), null);
+  assert.equal(dailyWallpaper({ ...first, id: "fng-1" }, now), null);
+  assert.equal(dailyWallpaper({ ...first, width: 8200 }, now), null);
 });

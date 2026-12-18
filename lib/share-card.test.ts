@@ -40,7 +40,7 @@ test("both metadata URLs render the appropriate published work, not withdrawn ar
       } satisfies GetBlobResult;
     },
   };
-  const home=galleryShareMetadata([a,b], new Date("2026-12-11T12:00:00Z"));
+  const home=galleryShareMetadata(a);
   const work=paintingShareMetadata(b);
   for (const [i,meta] of [home,work].entries()) {
     const url = new URL(meta.openGraph.images![0]!.url);

@@ -3,9 +3,12 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
+import { MockAgent, getGlobalDispatcher, setGlobalDispatcher } from "undici";
 import type { get, GetBlobResult } from "@vercel/blob";
 import { fixturePaintings } from "../data/paintings";
 import { readCatalog, readCatalogForWrite, readStoredCatalog, releaseUnfilledReservation, withPaletteLabels, writeCatalog, catalogSchema, encodeCatalog, MAX_CATALOG_BYTES, type Catalog } from "./catalog";
+import { GET as runDailySchedule } from "../app/api/cron/daily-wallpaper/route";
+import { GET as readDailyManifest } from "../app/api/wallpaper/v1/route";
 import { MAX_BATCH, MAX_PAINTINGS } from "./paintings";
 
 test("without Blob credentials the gallery serves the open sample catalog", async () => {
@@ -112,6 +115,49 @@ test("a pending batch can publish using the storage version, not the HTTP ETag",
   assert.equal(reconciled.catalog.pending?.day, "2026-12-10");
   assert.equal(reconciled.etag, "storage-3");
   assert.deepEqual(reconciled.catalog.paintings, completed.paintings);
+
+  // Exercise the scheduled and public HTTP entry points against fake Blob.
+  const oldSecret = process.env.CRON_SECRET;
+  const oldEnvironment = process.env.VERCEL_ENV;
+  process.env.CRON_SECRET = "local-test";
+  process.env.VERCEL_ENV = "production";
+  t.after(() => {
+    if (oldSecret === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = oldSecret;
+    if (oldEnvironment === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = oldEnvironment;
+  });
+  const originalDispatcher = getGlobalDispatcher();
+  const mock = new MockAgent();
+  mock.disableNetConnect();
+  mock.enableNetConnect(`127.0.0.1:${port}`);
+  mock.get("https://local-test.private.blob.vercel-storage.com").intercept({
+    path: "/catalog/v1.json", method: "GET",
+  }).reply(200, () => JSON.stringify(catalog), { headers: { "content-type": "application/json" } }).persist();
+  setGlobalDispatcher(mock);
+  t.after(async () => { setGlobalDispatcher(originalDispatcher); await mock.close(); });
+  const scheduleUrl = "https://toiles.gaby.dev/api/cron/daily-wallpaper";
+  const request = () => new Request(scheduleUrl, { headers: { authorization: "Bearer local-test" } });
+  assert.equal((await runDailySchedule(new Request(scheduleUrl))).status, 401);
+  assert.equal((await readDailyManifest()).status, 503);
+  catalog.paintings = catalog.paintings.slice(0, 3).map((item) => ({
+    ...item, imageRevision: "a".repeat(64), imageBytes: 1234,
+  }));
+  const run = await runDailySchedule(request());
+  assert.equal(run.status, 200);
+  const { dailyPicks } = await run.json();
+  assert.equal(dailyPicks.length, 2);
+  assert.deepEqual(catalog.dailyPicks, dailyPicks);
+  assert.equal(catalog.pending?.day, "2026-12-10");
+  const count = mutations.length;
+  assert.equal((await runDailySchedule(request())).status, 200);
+  assert.equal(mutations.length, count);
+  const manifest = await readDailyManifest();
+  assert.equal(manifest.status, 200);
+  assert.equal((await manifest.json()).id, dailyPicks[0].id);
+  process.env.VERCEL_ENV = "preview";
+  assert.equal((await runDailySchedule(request())).status, 404);
+  assert.equal(mutations.length, count);
 
   advertisedSize = MAX_CATALOG_BYTES + 1;
   await assert.rejects(readCatalogForWrite(), /Unusable Toiles catalog/);

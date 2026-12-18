@@ -5,14 +5,6 @@ const dayFormatter = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris"
 
 export function parisDay(now = new Date()): string { return dayFormatter.format(now); }
 
-export function dailyPainting(paintings: readonly Painting[], now = new Date()): Painting | undefined {
-  const landscapes = paintings.filter(({ subject, width, height }) => subject !== "people" && width && height && width >= 1.2 * height);
-  const pool = (landscapes.length ? landscapes : [...paintings]).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  if (!pool.length) return undefined;
-  const day = Math.floor(Date.parse(parisDay(now)) / dayMs);
-  return pool[((day % pool.length) + pool.length) % pool.length];
-}
-
 export type CuratorDrop = { day: string; paintings: Painting[] };
 
 export function isNewThisWeek(day: string, now = new Date()): boolean {
