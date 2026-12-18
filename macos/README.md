@@ -35,7 +35,7 @@ The macOS app uses the production read-only wallpaper feed shipped in PR #44. Th
 
 It returns 503 when the selected work lacks a revisioned original, the catalog is unavailable, or only the credential-free sample is available. It never substitutes a different daily work or a thumbnail. No new scheduled server job is needed. The revisioned image route still checks publication and editorial visibility. Here “original” means Toiles' validated stored original JPEG, which may have been capped during ingestion (8 MiB / 8192px / 48 MP), not an uncapped museum master.
 
-The app only contacts `https://toiles.gaby.dev/api/wallpaper/v1` and the manifest’s strictly validated same-origin image route. It needs no credentials or preview bypass.
+For wallpapers, the app contacts only `https://toiles.gaby.dev/api/wallpaper/v1` and the manifest’s strictly validated same-origin image route. The separate release notice reads the public GitHub Releases API without credentials.
 
 ## Reliability and storage
 
@@ -50,7 +50,7 @@ The public API targets connected screens. Inactive Spaces, fullscreen Spaces, fu
 
 ## App updates and release prerequisites
 
-Sparkle updates are intentionally disabled; no framework, feed URL, public key, unsigned installer, or placeholder update check is shipped. The menu identifies this as a manual-update development build.
+Toiles checks for a newer stable GitHub release with a macOS DMG on launch and about daily, independently of wallpaper pinning. An available update opens its release page. Toiles never downloads or installs a new build itself. Sparkle and automatic installation aren’t enabled.
 
 Public distribution requires a Developer ID Application certificate and notarization access. Neither is required to build the local candidate.
 
@@ -83,13 +83,15 @@ Before publishing, verify that a fresh download opens through Gatekeeper, uses t
 
 ## GitHub Actions release candidates
 
-The **Toiles macOS** workflow tests and builds both architectures for native PRs without access to signing secrets. A manually requested signing run from `master`, or a `v<version>` tag on a commit contained in `master`, can produce a signed, notarized candidate. It verifies the stapled DMG and checksum on the runner. It does not upload an Actions artifact, create a GitHub Release, change repository visibility, or activate the download button.
+The **Toiles macOS** workflow tests and builds both architectures for native PRs without access to signing secrets. The signing environment accepts only protected `v<version>` tags. Cut the tag from `master` and match the version in the app’s Info.plist. The protected tag is the approval to sign; branch runs cannot access the signing environment.
 
-Before adding credentials, create a `toiles-release` GitHub Actions environment restricted to branch `master` and protected `v*` tags. Limit who can create those tags and enable required reviewers when supported by the repository plan. Put these values in that environment, not under general repository secrets:
+CI verifies the notarized DMG and its checksum on the runner. It does not publish an Actions artifact or a GitHub Release, change repository visibility, or activate the download button.
+
+The `toiles-release` environment holds these values, separate from general repository secrets:
 
 | Type | Names |
 | --- | --- |
 | Secrets | `TOILES_SIGNING_P12_B64`, `TOILES_SIGNING_P12_PASSWORD`, `TOILES_NOTARY_KEY_B64` |
 | Variables | `TOILES_SIGNING_IDENTITY`, `TOILES_NOTARY_KEY_ID`, `TOILES_NOTARY_ISSUER` |
 
-The signing secret is a base64-encoded password-protected Developer ID Application PKCS#12. The notarization secret is a base64-encoded App Store Connect **team** API key (.p8); restrict its role and keep it separate from the signing key. Neither file belongs in Git or logs. Run the workflow manually on `master` with **notarize** checked before cutting the first tag. Before publishing, check a release candidate downloaded on a clean Mac.
+The signing secret is a base64-encoded password-protected Developer ID Application PKCS#12. The notarization secret is a base64-encoded App Store Connect **team** API key (.p8); restrict its role and keep it separate from the signing key. Neither file belongs in Git or logs. Before publishing, check a release candidate downloaded on a clean Mac.
