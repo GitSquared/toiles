@@ -14,7 +14,7 @@ Toiles is a little macOS menu bar app that puts a full-resolution painting on yo
 
 ## Install
 
-Toiles requires **macOS 13 or later**. The first public download isn’t out yet. When it’s ready, get the signed DMG from [GitHub Releases](https://github.com/GitSquared/toiles/releases), open it, and drag **Toiles** into **Applications**.
+Toiles requires **macOS 13 or later**. Download the signed DMG from the [latest GitHub release](https://github.com/GitSquared/toiles/releases/latest), open it, and drag **Toiles** into **Applications**.
 
 To try it now on a Mac with Swift installed, run `./macos/build.sh` from a checkout. Move the resulting `macos/.build/bundle/Toiles.app` to **Applications** and open it. This is a local development build, not the signed download.
 
