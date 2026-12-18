@@ -16,7 +16,7 @@ const defaultStorage = {
 };
 
 export async function serveShareCard(request: Request, { kind, id, revision }: ShareCardParams, storage = defaultStorage) {
-  if (!storage.enabled() || !["daily-v1", "work-v1"].includes(kind) || !PAINTING_ID.test(id)
+  if (!storage.enabled() || !["daily-v1", "work-v1", "daily-v2", "work-v2"].includes(kind) || !PAINTING_ID.test(id)
       || !IMAGE_REVISION.test(revision) || isEditoriallyExcluded(id)) return error(404);
   try {
     const { catalog } = await storage.readCatalog();
@@ -41,7 +41,7 @@ export async function serveShareCard(request: Request, { kind, id, revision }: S
       chunks.push(value);
     }
     const credit = [painting.artist, painting.date, painting.sourceName].filter(Boolean).join(" · ");
-    const card = await renderShareCard(Buffer.concat(chunks, size), painting.title, credit, kind === "daily-v1");
+    const card = await renderShareCard(Buffer.concat(chunks, size), painting.title, credit, kind === "daily-v2" || kind === "daily-v1");
     const headers = new Headers({ "Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" });
     const url = new URL(request.url);
     if (process.env.VERCEL_ENV === "production" && url.origin === "https://toiles.gaby.dev" && !url.search

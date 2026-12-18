@@ -45,7 +45,7 @@ test("both metadata URLs render the appropriate published work, not withdrawn ar
   for (const [i,meta] of [home,work].entries()) {
     const url = new URL(meta.openGraph.images![0]!.url);
     const [, , , kind, id, revision] = url.pathname.split("/");
-    assert.equal(kind, i ? "work-v1" : "daily-v1");
+    assert.equal(kind, i ? "work-v2" : "daily-v2");
     if (i) assert.equal(id,b.id);
     const res=await serveShareCard(new Request(url),{kind:kind!,id:id!,revision:revision!},storage);
     assert.equal(res.status,200);
@@ -53,7 +53,7 @@ test("both metadata URLs render the appropriate published work, not withdrawn ar
     assert.deepEqual([width,height],[SHARE_WIDTH,SHARE_HEIGHT]);
     assert.equal(requested.at(-1),`paintings/${id}/${revision}.jpg`);
   }
-  const rejected = await serveShareCard(new Request("https://toiles.gaby.dev"),{kind:"work-v1",id:"cma-98000",revision:b.imageRevision},storage);
+  const rejected = await serveShareCard(new Request("https://toiles.gaby.dev"),{kind:"work-v2",id:"cma-98000",revision:b.imageRevision},storage);
   assert.equal(rejected.status,404);
   assert.equal(requested.length,2);
 });
