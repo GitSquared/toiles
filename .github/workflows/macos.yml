@@ -8,11 +8,6 @@ on:
     paths: ['macos/**', '.github/workflows/macos.yml']
     tags: ['v*']
   workflow_dispatch:
-    inputs:
-      notarize:
-        description: Sign and notarize a private release candidate from master
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -29,9 +24,7 @@ jobs:
         run: macos/release.sh --candidate "$RUNNER_TEMP/toiles-check"
 
   signed-candidate:
-    if: >-
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.notarize) ||
-      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: check
     runs-on: macos-15
     timeout-minutes: 35
@@ -45,14 +38,12 @@ jobs:
       - name: Verify the release commit and version
         env:
           REF_NAME: ${{ github.ref_name }}
-          REF_TYPE: ${{ github.ref_type }}
         run: |
           set -euo pipefail
           git merge-base --is-ancestor HEAD origin/master
-          if [[ "$REF_TYPE" == tag ]]; then
-            version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' macos/Info.plist)
-            test "$REF_NAME" = "v$version"
-          fi
+          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' macos/Info.plist)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$REF_NAME" = "v$version"
       - name: Sign, notarize and verify
         env:
           TOILES_SIGNING_IDENTITY: ${{ vars.TOILES_SIGNING_IDENTITY }}
@@ -65,3 +56,45 @@ jobs:
       - name: Verify the disk image checksum
         working-directory: ${{ runner.temp }}/toiles-signed
         run: shasum -a 256 -c Toiles-*-macOS-universal.dmg.sha256
+
+      - name: Hand off verified release files
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: toiles-notarized-dmg
+          path: |
+            ${{ runner.temp }}/toiles-signed/Toiles-*-macOS-universal.dmg
+            ${{ runner.temp }}/toiles-signed/Toiles-*-macOS-universal.dmg.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: signed-candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency: toiles-publish-${{ github.ref }}
+    steps:
+      - name: Download verified release files
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: toiles-notarized-dmg
+          path: release-files
+      - name: Publish the signed Mac release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        working-directory: release-files
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          dmg="Toiles-${TAG#v}-macOS-universal.dmg"
+          test -s "$dmg"
+          test -s "$dmg.sha256"
+          sha256sum --strict -c "$dmg.sha256"
+          gh release create "$TAG" --verify-tag --draft --title "Toiles $TAG" --notes \
+            'Toiles brings a different painting to your desktop every day. Requires macOS 13 or later (Apple Silicon and Intel). Open the signed DMG and drag Toiles into Applications.'
+          gh release upload "$TAG" "$dmg" "$dmg.sha256"
+          gh release edit "$TAG" --draft=false --latest
