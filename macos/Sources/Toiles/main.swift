@@ -60,14 +60,33 @@ import ToilesCore
         render(); refresh()
     }
 
+    private static func creditItem(_ attribution: String) -> NSMenuItem {
+        let row = NSView(frame: NSRect(x: 0, y: 0, width: 258, height: 36))
+        let label = NSTextField(wrappingLabelWithString: attribution)
+        label.frame = NSRect(x: 14, y: 3, width: 230, height: 30)
+        label.font = .menuFont(ofSize: 11)
+        label.textColor = .secondaryLabelColor
+        label.maximumNumberOfLines = 2
+        label.lineBreakMode = .byWordWrapping
+        label.cell?.truncatesLastVisibleLine = true
+        label.setAccessibilityLabel(attribution)
+        row.addSubview(label)
+        row.toolTip = attribution
+
+        let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        item.view = row
+        item.toolTip = attribution
+        item.isEnabled = false
+        return item
+    }
+
     private func render() {
         let menu = NSMenu(); menu.autoenablesItems = false
         let status = NSMenuItem(title: pause ? "Paused" : message, action: nil, keyEquivalent: "")
         status.isEnabled = false; menu.addItem(status)
         if let art = engine.current {
             menu.addItem(NSMenuItem(title: String(art.title.prefix(70)), action: #selector(details), keyEquivalent: ""))
-            let credit = NSMenuItem(title: String(art.attribution.prefix(85)), action: nil, keyEquivalent: "")
-            credit.toolTip = art.attribution; credit.isEnabled = false; menu.addItem(credit)
+            menu.addItem(Self.creditItem(art.attribution))
             menu.addItem(NSMenuItem(title: "Artwork Details…", action: #selector(details), keyEquivalent: ""))
         }
         menu.addItem(.separator())
