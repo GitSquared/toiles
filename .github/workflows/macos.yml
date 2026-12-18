@@ -62,12 +62,6 @@ jobs:
           TOILES_NOTARY_KEY_ID: ${{ vars.TOILES_NOTARY_KEY_ID }}
           TOILES_NOTARY_ISSUER: ${{ vars.TOILES_NOTARY_ISSUER }}
         run: bash macos/scripts/release-ci.sh
-      - name: Keep the verified package for review
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: toiles-macos-notarized
-          path: |
-            ${{ runner.temp }}/toiles-signed/Toiles-*-macOS-universal.zip
-            ${{ runner.temp }}/toiles-signed/Toiles-*-macOS-universal.zip.sha256
-          if-no-files-found: error
-          retention-days: 7
+      - name: Verify the disk image checksum
+        working-directory: ${{ runner.temp }}/toiles-signed
+        run: shasum -a 256 -c Toiles-*-macOS-universal.dmg.sha256

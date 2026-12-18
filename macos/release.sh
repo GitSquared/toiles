@@ -33,24 +33,35 @@ version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Co
 
 if [ "$mode" = --notarize ]; then
   codesign --force --options runtime --timestamp --sign "$TOILES_SIGNING_IDENTITY" "$app"
-  codesign --verify --deep --strict "$app"
-  submission="$out/notary-submission.zip"
-  ditto -c -k --sequesterRsrc --keepParent "$app" "$submission"
+  name="Toiles-$version-macOS-universal.dmg"
+else
+  codesign --force --sign - "$app"
+  name="Toiles-$version-local-test-only.dmg"
+fi
+codesign --verify --deep --strict "$app"
+
+stage=$(mktemp -d "$out/.dmg-stage.XXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+ditto "$app" "$stage/Toiles.app"
+ln -s /Applications "$stage/Applications"
+dmg="$out/$name"
+hdiutil create -quiet -volname Toiles -srcfolder "$stage" -fs HFS+ -format UDZO "$dmg"
+rm -rf -- "$stage"
+hdiutil verify -quiet "$dmg"
+
+if [ "$mode" = --notarize ]; then
+  codesign --force --timestamp --sign "$TOILES_SIGNING_IDENTITY" "$dmg"
+  codesign --verify --strict "$dmg"
   if [ -n "${TOILES_NOTARY_KEYCHAIN:-}" ]; then
     set -- --keychain "$TOILES_NOTARY_KEYCHAIN"
   else
     set --
   fi
-  xcrun notarytool submit "$submission" --keychain-profile "$TOILES_NOTARY_PROFILE" "$@" --wait
-  xcrun stapler staple "$app"
-  xcrun stapler validate "$app"
-  spctl --assess --type execute "$app"
-  name="Toiles-$version-macOS-universal.zip"
-else
-  codesign --force --sign - "$app"
-  name="Toiles-$version-local-test-only.zip"
+  xcrun notarytool submit "$dmg" --keychain-profile "$TOILES_NOTARY_PROFILE" "$@" --wait
+  xcrun stapler staple "$dmg"
+  xcrun stapler validate "$dmg"
+  codesign --verify --strict "$dmg"
+  spctl --assess --type open --context context:primary-signature "$dmg"
 fi
-codesign --verify --deep --strict "$app"
-ditto -c -k --sequesterRsrc --keepParent "$app" "$out/$name"
 (cd "$out" && shasum -a 256 "$name" > "$name.sha256")
-printf '%s\n' "$out/$name"
+printf '%s\n' "$dmg"
