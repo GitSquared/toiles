@@ -5,7 +5,7 @@
 <p align="center">A different painting on your Mac every day.</p>
 
 <p align="center">
-  <a href="https://toiles.gaby.dev/paintings/smk-498"><img src="docs/images/skarreso-share.jpg" alt="Toiles share card for Udsigt over Skarre Sø, a landscape by P.C. Skovgaard" width="900"></a>
+  <a href="https://toiles.gaby.dev/"><img src="docs/images/toiles-social.jpg" alt="Toiles: Curated art every day. Pale cliffs above a luminous blue sea." width="900"></a>
 </p>
 
 <p align="center"><a href="https://toiles.gaby.dev/">Toile of the day</a> · <a href="https://toiles.gaby.dev/collection">Explore the collection</a></p>
@@ -38,7 +38,7 @@ See the [macOS build and test guide](macos/README.md), [artwork sources](docs/so
 
 The source code is [MIT licensed](LICENSE). Artwork and museum marks aren’t covered by that license; see each work’s rights statement. [Museum marks](docs/museum-marks.md) identify sources and don’t imply endorsement.
 
-Header artwork: [*Udsigt over Skarre Sø*](https://toiles.gaby.dev/paintings/smk-498), P.C. Skovgaard, 1845. SMK – National Gallery of Denmark, Copenhagen (CC0).
+Header artwork: [*View of Sommerspiret, the Cliffs of Møn*](https://toiles.gaby.dev/paintings/nga-199285), Georg Emil Libert, 1846. National Gallery of Art, Washington (public domain).
 
 ---
 
