@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { GALLERY_DESCRIPTION, GALLERY_TITLE, TOILES_ORIGIN } from "../lib/share-metadata";
 import { ToilesSpeedInsights } from "./speed-insights";
 import { TrameMark } from "./trame-mark";
+import { ToilesWebAnalytics } from "./web-analytics";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -23,7 +24,12 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
             <p>See on <a href="https://github.com/GitSquared/toiles">GitHub</a></p>
           </div>
         </footer>
-        {process.env.VERCEL_ENV === "production" && <ToilesSpeedInsights />}
+        {process.env.VERCEL_ENV === "production" && (
+          <>
+            <ToilesSpeedInsights />
+            <ToilesWebAnalytics />
+          </>
+        )}
       </body>
     </html>
   );

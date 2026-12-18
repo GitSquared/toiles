@@ -34,6 +34,10 @@ Each week, the Curator looks through open-access museum collections for painting
 
 See the [macOS build and test guide](macos/README.md), [artwork sources](docs/sources.md), and [website operations](docs/operations.md). To browse a sample collection locally, use Node.js 26 and run `npm ci` followed by `npm run dev`. No storage or model credentials are needed for the sample.
 
+## Website analytics
+
+The production website uses [Vercel Web Analytics](https://vercel.com/docs/analytics/privacy-policy) for cookieless pageview counts. Toiles strips query strings and fragments and sends no custom events or account identifiers. The macOS app and preview deployments don’t include Web Analytics.
+
 ## License and credits
 
 The source code is [MIT licensed](LICENSE). Artwork and museum marks aren’t covered by that license; see each work’s rights statement. [Museum marks](docs/museum-marks.md) identify sources and don’t imply endorsement.
