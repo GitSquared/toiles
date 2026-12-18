@@ -11,7 +11,7 @@ import ToilesCore
     private var pendingRefresh = false
     private var retry = 0
     private var retryDay = ""
-    private var message = "Waiting for today’s painting"
+    private var message: String? = "Waiting for today’s painting"
     private let network = NWPathMonitor()
     private var online = false
     private var pause: Bool { UserDefaults.standard.bool(forKey: "paused") }
@@ -60,35 +60,73 @@ import ToilesCore
         render(); refresh()
     }
 
-    private static func creditItem(_ attribution: String) -> NSMenuItem {
-        let row = NSView(frame: NSRect(x: 0, y: 0, width: 258, height: 36))
-        let label = NSTextField(wrappingLabelWithString: attribution)
-        label.frame = NSRect(x: 14, y: 3, width: 230, height: 30)
-        label.font = .menuFont(ofSize: 11)
-        label.textColor = .secondaryLabelColor
-        label.maximumNumberOfLines = 2
-        label.lineBreakMode = .byWordWrapping
-        label.cell?.truncatesLastVisibleLine = true
-        label.setAccessibilityLabel(attribution)
-        row.addSubview(label)
-        row.toolTip = attribution
+    private static func fitted(_ text: String, font: NSFont, width: CGFloat = 240) -> String {
+        func fits(_ value: String) -> Bool { (value as NSString).size(withAttributes: [.font: font]).width <= width }
+        guard !fits(text) else { return text }
+        var prefix = ""
+        for character in text {
+            guard fits(prefix + String(character) + "…") else { break }
+            prefix.append(character)
+        }
+        return prefix.trimmingCharacters(in: .whitespaces) + "…"
+    }
 
-        let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        item.view = row
-        item.toolTip = attribution
-        item.isEnabled = false
-        return item
+    private static func creditLines(_ text: String) -> [String] {
+        let font = NSFont.menuFont(ofSize: 11)
+        let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        var first = ""
+        var count = 0
+        for word in words {
+            let next = first.isEmpty ? word : first + " " + word
+            guard fitted(next, font: font) == next else { break }
+            first = next
+            count += 1
+        }
+        if count == 0 { return text.isEmpty ? [] : [fitted(text, font: font)] }
+        if count == words.count { return [first] }
+        let edge = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "·"))
+        let second = words.dropFirst(count).joined(separator: " ").trimmingCharacters(in: edge)
+        return [first.trimmingCharacters(in: edge), fitted(second, font: font)].filter { !$0.isEmpty }
+    }
+
+    private static func dayHeading(_ day: String) -> String {
+        let dateFormat = DateFormatter()
+        dateFormat.locale = Locale(identifier: "en_US_POSIX")
+        dateFormat.timeZone = TimeZone(secondsFromGMT: 0)
+        dateFormat.dateFormat = "yyyy-MM-dd"
+        guard let date = dateFormat.date(from: day) else { return "Toile of the day" }
+        dateFormat.dateFormat = "d"
+        let ordinal = NumberFormatter()
+        ordinal.locale = Locale(identifier: "en_US")
+        ordinal.numberStyle = .ordinal
+        guard let number = Int(dateFormat.string(from: date)),
+              let formattedDay = ordinal.string(from: NSNumber(value: number)) else { return "Toile of the day" }
+        dateFormat.dateFormat = "MMMM"
+        let month = dateFormat.string(from: date)
+        dateFormat.dateFormat = "yyyy"
+        return "Toile of the day: \(month) \(formattedDay), \(dateFormat.string(from: date))"
+    }
+
+    private static func labelItem(_ title: String, tooltip: String? = nil, font: NSFont? = nil) -> NSMenuItem {
+        let row = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        if let font { row.attributedTitle = NSAttributedString(string: title, attributes: [.font: font]) }
+        row.toolTip = tooltip
+        row.isEnabled = false
+        return row
     }
 
     private func render() {
         let menu = NSMenu(); menu.autoenablesItems = false
-        let status = NSMenuItem(title: pause ? "Paused" : message, action: nil, keyEquivalent: "")
-        status.isEnabled = false; menu.addItem(status)
         if let art = engine.current {
-            menu.addItem(NSMenuItem(title: String(art.title.prefix(70)), action: #selector(details), keyEquivalent: ""))
-            menu.addItem(Self.creditItem(art.attribution))
-            menu.addItem(NSMenuItem(title: "Artwork Details…", action: #selector(details), keyEquivalent: ""))
+            menu.addItem(Self.labelItem(Self.dayHeading(art.date)))
+            menu.addItem(Self.labelItem(Self.fitted(art.title, font: .menuFont(ofSize: 0)),
+                                        tooltip: art.title, font: .boldSystemFont(ofSize: NSFont.menuFont(ofSize: 0).pointSize)))
+            for line in Self.creditLines(art.attribution) {
+                menu.addItem(Self.labelItem(line, tooltip: art.attribution, font: .menuFont(ofSize: 11)))
+            }
+            menu.addItem(NSMenuItem(title: "View Artwork…", action: #selector(details), keyEquivalent: ""))
         }
+        if let status = pause ? "Paused" : message { menu.addItem(Self.labelItem(status)) }
         menu.addItem(.separator())
         let refresh = NSMenuItem(title: "Refresh Now", action: #selector(manualRefresh), keyEquivalent: "r")
         refresh.isEnabled = !pause && task == nil; menu.addItem(refresh)
@@ -128,7 +166,7 @@ import ToilesCore
             do {
                 try await engine.refresh(screens: screens, force: force)
                 retry = 0
-                message = "Updated for \(engine.current?.date ?? ParisClock.day(Date()))"
+                message = nil
                 schedule()
             } catch {
                 message = "Couldn’t refresh — keeping last wallpaper"
