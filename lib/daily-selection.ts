@@ -24,6 +24,9 @@ export function displayedDailyPainting(state: DailyState<Painting>, now: Date, s
   }
   // Protected previews/local development can use a sample without production credentials.
   if (sample) return state.paintings.find(({ id }) => !isEditoriallyExcluded(id));
+  // Legacy catalog only: seed from its oldest compatible painting. Publication
+  // prepends artwork, so this is stable until the schedule saves its first pick.
+  if (!state.dailyPicks) return state.paintings.findLast(canServeDaily);
 }
 
 // Keep just today and tomorrow. A missed run leaves the previous saved pick
@@ -43,6 +46,6 @@ export function planDailyPicks(state: DailyState<Metadata>, now: Date, random = 
   };
   const existingTomorrow = saved.find((pick) => pick.day === tomorrow && ids.has(pick.id));
   const current = saved.find((pick) => pick.day === day && ids.has(pick.id))
-    ?? { day, id: choose(existingTomorrow?.id ?? previous?.id) };
+    ?? { day, id: state.dailyPicks ? choose(existingTomorrow?.id ?? previous?.id) : eligible.at(-1)!.id };
   return [current, existingTomorrow ?? { day: tomorrow, id: choose(current.id) }];
 }

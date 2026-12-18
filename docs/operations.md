@@ -8,7 +8,7 @@ The weekly schedule is defined in [`vercel.json`](../vercel.json). The official 
 
 The `daily-wallpaper` Vercel Schedule calls `GET /api/cron/daily-wallpaper` at 21:00 Europe/Paris using the same `CRON_SECRET` as the weekly Curator. It saves tomorrow’s painting ID in the existing catalog. The homepage, its share card and the Mac manifest all read the saved pick. Paris midnight activates the prepared pick, independent of scheduler jitter. Running the schedule again does not replace a valid pick; if a run is missed, the last still-published pick stays up. No model or image download is involved.
 
-On first rollout, use **Run Now** on the production `daily-wallpaper` schedule to seed today and tomorrow, then verify the homepage’s artwork link matches `/api/wallpaper/v1`. Until seeded, the production hero has no daily image and the manifest returns 503; preview still uses a sample and cannot run the writer. If a scheduled painting is withdrawn, a manual run can replace it.
+On first rollout, use **Run Now** on the production `daily-wallpaper` schedule to seed today and tomorrow, then verify the homepage’s artwork link matches `/api/wallpaper/v1`. Until seeded, the legacy catalog shows its oldest compatible original, which becomes the first saved pick; preview still uses a sample and cannot run the writer. If a scheduled painting is withdrawn, a manual run can replace it.
 
 ## Authenticated operations
 

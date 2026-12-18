@@ -18,7 +18,7 @@ test("homepage, share card and Mac manifest use the saved pick across Paris midn
     ["2026-03-29T21:59:59Z", "2026-03-29T22:00:00Z"],
     ["2026-10-25T22:59:59Z", "2026-10-25T23:00:00Z"],
   ]) {
-    const dailyPicks = planDailyPicks({ paintings: [first, second] }, new Date(before), () => 0)!;
+    const dailyPicks = planDailyPicks({ paintings: [first, second], dailyPicks: [] }, new Date(before), () => 0)!;
     for (const [time, expected] of [[before, first], [after, second]] as const) {
       const now = new Date(time);
       const featured = displayedDailyPainting({ paintings: originals, dailyPicks }, now);
@@ -37,7 +37,7 @@ test("homepage, share card and Mac manifest use the saved pick across Paris midn
 test("retries and publishing more paintings cannot reroll a saved day; taste is not checked twice", () => {
   const now = new Date("2026-12-11T20:00:00Z");
   const portrait = { ...first, width: 400, height: 800, subject: "people" as const };
-  const dailyPicks = planDailyPicks({ paintings: [portrait, second] }, now, () => 0)!;
+  const dailyPicks = planDailyPicks({ paintings: [portrait, second], dailyPicks: [] }, now, () => 0)!;
   assert.equal(dailyPicks[0]?.id, portrait.id);
   const updated = { paintings: [...originals].reverse(), dailyPicks };
   assert.deepEqual(planDailyPicks(updated, now, () => 0.99), dailyPicks);
@@ -55,7 +55,10 @@ test("a missed run keeps the latest valid pick; withdrawn art and thumbnails are
   assert.equal(displayedDailyPainting({ paintings: [first, withdrawn], dailyPicks: [
     dailyPicks[0]!, { day: "2026-12-13", id: withdrawn.id },
   ] }, now)?.id, first.id);
-  assert.equal(displayedDailyPainting({ paintings: originals }, now), undefined);
+  assert.equal(displayedDailyPainting({ paintings: originals, dailyPicks: [] }, now), undefined);
+  const legacy = { paintings: [second, first] };
+  assert.equal(displayedDailyPainting(legacy, now)?.id, first.id);
+  assert.equal(planDailyPicks(legacy, now, () => 0)?.[0]?.id, first.id);
   assert.equal(dailyWallpaper(withdrawn, now), null);
   assert.equal(dailyWallpaper({ ...first, imageBytes: undefined }, now), null);
   assert.equal(dailyWallpaper({ ...first, id: "fng-1" }, now), null);
