@@ -489,7 +489,6 @@ button { font: inherit; }
   font-size: .84rem;
   font-weight: 700;
 }
-.today-view[aria-disabled="true"] { cursor: default; }
 .today-view:focus-visible { outline-color: #fffdf2; }
 .daily-hero-credit {
   text-align: right;
