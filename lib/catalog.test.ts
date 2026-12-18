@@ -3,8 +3,9 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
+import type { get, GetBlobResult } from "@vercel/blob";
 import { fixturePaintings } from "../data/paintings";
-import { readCatalog, readCatalogForWrite, releaseUnfilledReservation, withPaletteLabels, writeCatalog, catalogSchema, encodeCatalog, MAX_CATALOG_BYTES, type Catalog } from "./catalog";
+import { readCatalog, readCatalogForWrite, readStoredCatalog, releaseUnfilledReservation, withPaletteLabels, writeCatalog, catalogSchema, encodeCatalog, MAX_CATALOG_BYTES, type Catalog } from "./catalog";
 import { MAX_BATCH, MAX_PAINTINGS } from "./paintings";
 
 test("without Blob credentials the gallery serves the open sample catalog", async () => {
@@ -134,6 +135,40 @@ const candidate = {
   id: "cma-171296",
   upstreamImage: "https://openaccess-cdn.clevelandart.org/2014.12/2014.12_web.jpg",
 };
+
+test("only public display reads use the Blob CDN; cached data still obeys the decoded byte limit", async () => {
+  const input = JSON.stringify({ version: 1, paintings: oldPaintings, pending: null });
+  const calls: unknown[] = [];
+  function blob(body: string | Uint8Array<ArrayBuffer>): GetBlobResult {
+    return {
+      statusCode: 200, stream: new Response(body).body!, headers: new Headers(),
+      blob: {
+        url: "https://fixture.invalid/catalog", downloadUrl: "https://fixture.invalid/catalog?download=1",
+        pathname: "catalog/v1.json", contentType: "application/json",
+        contentDisposition: "inline", size: 0, uploadedAt: new Date(0), etag: '"fixture"',
+        cacheControl: "private",
+      },
+    };
+  }
+  const read: typeof get = async (path, opts) => {
+    calls.push({ path, ...opts });
+    return blob(input);
+  };
+  const oldToken = process.env.BLOB_READ_WRITE_TOKEN;
+  process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_local-test_unused";
+  try {
+    assert.equal((await readCatalog("production", read))[0]?.id, "cma-171296");
+    assert.equal((await readStoredCatalog(read)).catalog.paintings[0]?.id, "cma-171296");
+    assert.deepEqual(calls, [
+      { path: "catalog/v1.json", access: "private", useCache: true },
+      { path: "catalog/v1.json", access: "private", useCache: false },
+    ]);
+    await assert.rejects(readStoredCatalog(async () => blob(new Uint8Array(MAX_CATALOG_BYTES + 1))), /Unusable Toiles catalog/);
+  } finally {
+    if (oldToken === undefined) delete process.env.BLOB_READ_WRITE_TOKEN;
+    else process.env.BLOB_READ_WRITE_TOKEN = oldToken;
+  }
+});
 
 test("a catalog written before palette labels, weeks and usage still parses", () => {
   const parsed = catalogSchema.parse({

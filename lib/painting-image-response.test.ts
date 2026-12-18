@@ -80,12 +80,14 @@ test("a 304 keeps the ETag but is not cacheable; errors are not cacheable", asyn
   assertNotCached(paintingImageError(503));
 });
 
-test("versioned scan delivery gets its own URL and keeps the painting withdrawal tag", async () => {
+test("versioned scans get a one-year edge TTL, short browser TTL and withdrawal tag", async () => {
   const revision = "a".repeat(64);
   const production = await publishedPaintingImage(new Request(`${canonical}/${revision}`), id, jpeg("image/jpeg", MAX_IMAGE_BYTES + 10), "production", revision);
   assert.equal(production.status, 200);
   assert.equal(production.headers.get("vercel-cache-tag"), `painting-${id}`);
-  assert.equal(production.headers.get("vercel-cdn-cache-control"), "public, s-maxage=2592000");
+  assert.equal(production.headers.get("vercel-cdn-cache-control"), "public, s-maxage=31536000");
+  assert.equal(production.headers.get("cache-control"), "private, max-age=3600");
   assertNotCached(await publishedPaintingImage(new Request(canonical), id, jpeg(), "production", revision));
+  assertNotCached(await publishedPaintingImage(new Request(`${canonical}/${revision}?withdrawal-check=1`), id, jpeg(), "production", revision));
   assert.equal((await publishedPaintingImage(new Request(canonical), id, jpeg(), "production", "invalid")).status, 404);
 });

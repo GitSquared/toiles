@@ -14,7 +14,9 @@ const nextConfig: NextConfig = {
     imageSizes: [],
     qualities: [75],
     formats: ["image/webp"],
-    minimumCacheTTL: 300,
+    // Source URLs are revisioned. Keep the four existing widths and one
+    // format; see docs/operations.md for withdrawing optimized variants.
+    minimumCacheTTL: 7 * 24 * 60 * 60,
   },
 };
 

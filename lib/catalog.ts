@@ -77,18 +77,41 @@ export function withPaletteLabels<T extends { id: string; palette?: "light" | "d
   });
 }
 
-async function readCatalogBody(urlOrPathname: string): Promise<Catalog | null> {
-  const blob = await get(urlOrPathname, { access: "private", useCache: false });
+async function readCatalogBody(urlOrPathname: string, useCache = false, read = get): Promise<Catalog | null> {
+  const blob = await read(urlOrPathname, { access: "private", useCache });
   if (!blob) return null;
   if (blob.statusCode !== 200 || blob.blob.size > MAX_CATALOG_BYTES) {
     await blob.stream?.cancel();
     throw new Error("Unusable Toiles catalog");
   }
-  return catalogSchema.parse(await new Response(blob.stream).json());
+  // Cached responses may be compressed or omit Content-Length. Bound the
+  // decoded stream, not just the advertised size.
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = blob.stream.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_CATALOG_BYTES) {
+        await reader.cancel();
+        throw new Error("Unusable Toiles catalog");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return catalogSchema.parse(JSON.parse(Buffer.concat(chunks, size).toString("utf8")));
 }
 
-export async function readStoredCatalog(): Promise<{ catalog: Catalog }> {
-  return { catalog: (await readCatalogBody(CATALOG)) ?? emptyCatalog };
+export async function readStoredCatalog(read = get): Promise<{ catalog: Catalog }> {
+  return { catalog: (await readCatalogBody(CATALOG, false, read)) ?? emptyCatalog };
+}
+
+async function readCachedDisplayCatalog(read = get): Promise<Catalog> {
+  return (await readCatalogBody(CATALOG, true, read)) ?? emptyCatalog;
 }
 
 async function headCatalog() {
@@ -164,7 +187,7 @@ function publicPainting(item: Catalog["paintings"][number]): Painting {
   return { ...item, imageUrl: artworkUrl(item.id, item.imageRevision) };
 }
 
-async function readGalleryCatalog(environment = process.env.VERCEL_ENV): Promise<{ paintings: Painting[]; drop?: CuratorDrop }> {
+async function readGalleryCatalog(environment = process.env.VERCEL_ENV, read = get): Promise<{ paintings: Painting[]; drop?: CuratorDrop }> {
   if (environment === "preview") {
     // Public, dated snapshot only; preview never needs production Blob access.
     // Build-time snapshot is allowlisted from the public gallery. Do not bind it
@@ -175,7 +198,10 @@ async function readGalleryCatalog(environment = process.env.VERCEL_ENV): Promise
   }
   if (!blobEnabled()) return { paintings: visiblePaintings(fixturePaintings) };
   try {
-    const { catalog } = await readStoredCatalog();
+    // Discovery pages and the daily manifest can tolerate the catalog object's
+    // 60-second Blob CDN TTL. Never use this path to authorize image delivery,
+    // decide whether a work was withdrawn, or read before a catalog mutation.
+    const catalog = await readCachedDisplayCatalog(read);
     const latest = catalog.lastRun && catalog.lastRun.added > 0
       ? visiblePaintings(catalog.paintings.slice(0, catalog.lastRun.added)).map(publicPainting)
       : [];
@@ -190,8 +216,8 @@ async function readGalleryCatalog(environment = process.env.VERCEL_ENV): Promise
   }
 }
 
-export async function readCatalog(environment?: string): Promise<Painting[]> {
-  return (await readGalleryCatalog(environment)).paintings;
+export async function readCatalog(environment?: string, read = get): Promise<Painting[]> {
+  return (await readGalleryCatalog(environment, read)).paintings;
 }
 
 // A missing or unreadable store is a gallery-level state, not a page error.
