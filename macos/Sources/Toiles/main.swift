@@ -127,13 +127,15 @@ import ToilesCore
         menu.addItem(.separator())
         let refresh = NSMenuItem(title: "Refresh Now", action: #selector(manualRefresh), keyEquivalent: "r")
         refresh.isEnabled = !pause && task == nil; menu.addItem(refresh)
-        menu.addItem(NSMenuItem(title: pause ? "Follow Toile of the day" : "Pin current toile",
+        menu.addItem(NSMenuItem(title: pause ? "Follow Toile of the day" : "Pin current Toile",
                                 action: #selector(togglePause), keyEquivalent: ""))
-        let pinHelp = pause
-            ? "Unpin this wallpaper and follow the Toile of the day again"
-            : "Stay with the current wallpaper and stop following the Toile of the day for now"
-        for line in Self.wrappedLines(pinHelp, font: .menuFont(ofSize: 11), width: 215) {
-            menu.addItem(Self.labelItem(line, secondary: true))
+        if pause {
+            for line in Self.wrappedLines("Unpin this wallpaper and follow the Toile of the day again",
+                                          font: .menuFont(ofSize: 11), width: 215) {
+                menu.addItem(Self.labelItem(line, secondary: true))
+            }
+        } else {
+            menu.addItem(Self.labelItem("Stop following the Toile of the day for now", secondary: true))
         }
         let login = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off; menu.addItem(login)
