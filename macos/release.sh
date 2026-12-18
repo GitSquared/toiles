@@ -36,7 +36,12 @@ if [ "$mode" = --notarize ]; then
   codesign --verify --deep --strict "$app"
   submission="$out/notary-submission.zip"
   ditto -c -k --sequesterRsrc --keepParent "$app" "$submission"
-  xcrun notarytool submit "$submission" --keychain-profile "$TOILES_NOTARY_PROFILE" --wait
+  if [ -n "${TOILES_NOTARY_KEYCHAIN:-}" ]; then
+    set -- --keychain "$TOILES_NOTARY_KEYCHAIN"
+  else
+    set --
+  fi
+  xcrun notarytool submit "$submission" --keychain-profile "$TOILES_NOTARY_PROFILE" "$@" --wait
   xcrun stapler staple "$app"
   xcrun stapler validate "$app"
   spctl --assess --type execute "$app"

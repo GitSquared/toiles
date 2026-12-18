@@ -80,3 +80,16 @@ macos/release.sh --notarize /tmp/toiles-signed-release
 The candidate is for local testing only. The notarized path requires an installed **Developer ID Application** identity named by `TOILES_SIGNING_IDENTITY` and an existing Keychain profile named by `TOILES_NOTARY_PROFILE`. Keep credentials in the Keychain, not in this repository. The command produces a stapled app, a versioned ZIP, and its SHA-256, but does not publish them.
 
 Before publishing, verify that a fresh download opens through Gatekeeper, uses the live daily feed, and can launch at login. Once the release repository is public, attach the notarized ZIP to the GitHub release. Use its URL and exact checksum for `Casks/toiles.rb` and only then enable the website download button. Do not publish the ad-hoc candidate or point the cask at a private asset.
+
+## GitHub Actions release candidates
+
+The **Toiles macOS** workflow tests and builds both architectures for native PRs without access to signing secrets. A manually requested signing run from `master`, or a `v<version>` tag on a commit contained in `master`, can produce a signed, notarized candidate. It uploads only the stapled ZIP and checksum as an Actions artifact; it does not create a GitHub Release, change repository visibility, or activate the download button.
+
+Before adding credentials, create a `toiles-release` GitHub Actions environment restricted to branch `master` and protected `v*` tags. Limit who can create those tags and enable required reviewers when supported by the repository plan. Put these values in that environment, not under general repository secrets:
+
+| Type | Names |
+| --- | --- |
+| Secrets | `TOILES_SIGNING_P12_B64`, `TOILES_SIGNING_P12_PASSWORD`, `TOILES_NOTARY_KEY_B64` |
+| Variables | `TOILES_SIGNING_IDENTITY`, `TOILES_NOTARY_KEY_ID`, `TOILES_NOTARY_ISSUER` |
+
+The signing secret is a base64-encoded password-protected Developer ID Application PKCS#12. The notarization secret is a base64-encoded App Store Connect **team** API key (.p8); restrict its role and keep it separate from the signing key. Neither file belongs in Git or logs. Run the workflow manually on `master` with **notarize** checked before cutting the first tag. Check the artifact on a clean Mac before publishing it.

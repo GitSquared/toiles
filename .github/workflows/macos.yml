@@ -1,0 +1,73 @@
+name: Toiles macOS
+
+on:
+  pull_request:
+    paths: ['macos/**', '.github/workflows/macos.yml']
+  push:
+    branches: [master]
+    paths: ['macos/**', '.github/workflows/macos.yml']
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      notarize:
+        description: Sign and notarize a private release candidate from master
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Test and build universal candidate
+        run: macos/release.sh --candidate "$RUNNER_TEMP/toiles-check"
+
+  signed-candidate:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.notarize) ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+    needs: check
+    runs-on: macos-15
+    timeout-minutes: 35
+    environment: toiles-release
+    concurrency: toiles-signing
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the release commit and version
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD origin/master
+          if [[ "$REF_TYPE" == tag ]]; then
+            version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' macos/Info.plist)
+            test "$REF_NAME" = "v$version"
+          fi
+      - name: Sign, notarize and verify
+        env:
+          TOILES_SIGNING_IDENTITY: ${{ vars.TOILES_SIGNING_IDENTITY }}
+          TOILES_SIGNING_P12_B64: ${{ secrets.TOILES_SIGNING_P12_B64 }}
+          TOILES_SIGNING_P12_PASSWORD: ${{ secrets.TOILES_SIGNING_P12_PASSWORD }}
+          TOILES_NOTARY_KEY_B64: ${{ secrets.TOILES_NOTARY_KEY_B64 }}
+          TOILES_NOTARY_KEY_ID: ${{ vars.TOILES_NOTARY_KEY_ID }}
+          TOILES_NOTARY_ISSUER: ${{ vars.TOILES_NOTARY_ISSUER }}
+        run: bash macos/scripts/release-ci.sh
+      - name: Keep the verified package for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: toiles-macos-notarized
+          path: |
+            ${{ runner.temp }}/toiles-signed/Toiles-*-macOS-universal.zip
+            ${{ runner.temp }}/toiles-signed/Toiles-*-macOS-universal.zip.sha256
+          if-no-files-found: error
+          retention-days: 7
