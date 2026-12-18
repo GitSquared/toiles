@@ -33,7 +33,7 @@ Run `npm test` and `npm run typecheck` before submitting changes. See [artwork s
 
 ## License and credits
 
-The source code does not yet have a public license. Artwork and museum marks are separate from the code: check the artwork’s individual rights statement before reusing a scan. [Museum marks](docs/museum-marks.md) identify sources and do not imply endorsement.
+Toiles source code is licensed under the [MIT License](LICENSE). That license does not apply to third-party artwork or museum marks. Check each painting’s rights statement before reusing its scan. [Museum marks](docs/museum-marks.md) identify sources and do not imply endorsement.
 
 Screenshot: [*Prater Landscape*, c. 1831](https://www.clevelandart.org/art/1983.155), Ferdinand Georg Waldmüller. The Cleveland Museum of Art, Andrew R. and Martha Holden Jennings Fund, 1983.155 (CC0).
 
