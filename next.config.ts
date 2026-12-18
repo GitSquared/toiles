@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 import { withWorkflow } from "workflow/next";
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/api/share/**": ["./assets/fonts/SourceSerif4-Regular.otf"],
+  },
   images: {
     // Only stored, same-origin artwork is eligible. The endpoint still checks
     // catalog membership and reads its private Blob with server credentials.

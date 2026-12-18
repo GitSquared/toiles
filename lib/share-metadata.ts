@@ -17,7 +17,7 @@ function renderOrigin(): string {
     : TOILES_ORIGIN;
 }
 
-export function artworkShareImage(painting: Painting, variant: "daily-v1" | "work-v1" = "work-v1"): ShareImage | undefined {
+export function artworkShareImage(painting: Painting, variant: "daily-v2" | "work-v2" = "work-v2"): ShareImage | undefined {
   if (!PAINTING_ID.test(painting.id) || isEditoriallyExcluded(painting.id)) return;
   const artwork = artworkUrl(painting.id, painting.imageRevision);
   let url: string | undefined;
@@ -76,6 +76,6 @@ export function paintingShareMetadata(painting: Painting) {
 
 export function galleryShareMetadata(paintings: readonly Painting[], now = new Date()) {
   const featured = dailyPainting(paintings.filter(({ id }) => !isEditoriallyExcluded(id)), now);
-  const image = (featured && artworkShareImage(featured, "daily-v1")) ?? paintings.map((painting) => artworkShareImage(painting, "daily-v1")).find(Boolean);
+  const image = (featured && artworkShareImage(featured, "daily-v2")) ?? paintings.map((painting) => artworkShareImage(painting, "daily-v2")).find(Boolean);
   return shareMetadata("/", GALLERY_TITLE, GALLERY_DESCRIPTION, image);
 }

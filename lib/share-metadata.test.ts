@@ -29,7 +29,7 @@ test("a painting has an unfiltered production canonical and a versioned, optimiz
   assert.deepEqual(metadata.twitter?.images, [image]);
   const url = new URL(image.url);
   assert.ok(url.origin === TOILES_ORIGIN || /^https:\/\/[a-z0-9-]+[.]vercel[.]app$/i.test(url.origin));
-  assert.equal(url.pathname, `/api/share/work-v1/${preferred.id}/${preferred.imageRevision}`);
+  assert.equal(url.pathname, `/api/share/work-v2/${preferred.id}/${preferred.imageRevision}`);
   assert.equal(url.search, "");
   assert.equal(image.alt, preferred.title);
 });
@@ -37,10 +37,10 @@ test("a painting has an unfiltered production canonical and a versioned, optimiz
 test("gallery cards use the daily chooser and preserve approved sample fallbacks", () => {
   const primary = galleryShareMetadata([preferred]);
   assert.equal(primary.alternates?.canonical, `${TOILES_ORIGIN}/`);
-  assert.deepEqual(primary.openGraph?.images, [artworkShareImage(preferred, "daily-v1")]);
+  assert.deepEqual(primary.openGraph?.images, [artworkShareImage(preferred, "daily-v2")]);
   const now = new Date("2026-12-11T12:00Z");
   const mixed = [fixture, preferred];
-  assert.deepEqual(galleryShareMetadata(mixed, now).openGraph?.images, [artworkShareImage(dailyPainting(mixed, now)!, "daily-v1")]);
+  assert.deepEqual(galleryShareMetadata(mixed, now).openGraph?.images, [artworkShareImage(dailyPainting(mixed, now)!, "daily-v2")]);
   const fallback = galleryShareMetadata([fixture]);
   assert.deepEqual(fallback.openGraph?.images, [{ url: fixture.imageUrl, alt: fixture.title }]);
   assert.equal(galleryShareMetadata([]).twitter?.card, "summary");
