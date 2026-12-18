@@ -35,12 +35,12 @@ export function DailyHero({ painting, filters, selected = false }: { painting?: 
         <div className="daily-hero-copy">
           <h1>Curated art<br />every day</h1>
           <p className="daily-hero-lede">Toiles curates atmospheric art for your desktop wallpaper</p>
-          <button type="button" className="today-view" aria-disabled="true" title="Coming soon">
+          <a className="today-view" href="https://github.com/GitSquared/toiles/releases/latest">
             <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4" />
             </svg>
             Download menu bar app
-          </button>
+          </a>
         </div>
         {painting && <Link className="daily-hero-credit" href={paintingHref(painting.id, filters ?? DEFAULT_FILTERS)} scroll={false}>
           <div className="daily-hero-credit-title"><span>Toile of the day:</span> <cite>{painting.title}</cite></div>
