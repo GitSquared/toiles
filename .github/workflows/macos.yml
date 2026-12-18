@@ -62,6 +62,6 @@ jobs:
           TOILES_NOTARY_KEY_ID: ${{ vars.TOILES_NOTARY_KEY_ID }}
           TOILES_NOTARY_ISSUER: ${{ vars.TOILES_NOTARY_ISSUER }}
         run: bash macos/scripts/release-ci.sh
-      - name: Verify the release archive checksum
+      - name: Verify the disk image checksum
         working-directory: ${{ runner.temp }}/toiles-signed
-        run: shasum -a 256 -c Toiles-*-macOS-universal.zip.sha256
+        run: shasum -a 256 -c Toiles-*-macOS-universal.dmg.sha256
