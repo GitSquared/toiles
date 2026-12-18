@@ -223,9 +223,9 @@ export async function readCatalog(environment?: string, read = get): Promise<Pai
 }
 
 // A missing or unreadable store is a gallery-level state, not a page error.
-export async function readCatalogState(): Promise<{ paintings: Painting[]; unavailable: boolean; drop?: CuratorDrop; dailyPicks?: Catalog["dailyPicks"] }> {
+export async function readCatalogState(read = get): Promise<{ paintings: Painting[]; unavailable: boolean; drop?: CuratorDrop; dailyPicks?: Catalog["dailyPicks"] }> {
   try {
-    return { ...await readGalleryCatalog(), unavailable: false };
+    return { ...await readGalleryCatalog(undefined, read), unavailable: false };
   } catch (error) {
     console.error("Could not read the Toiles catalog", error instanceof Error ? error.name : "UnknownError");
     return { paintings: [], unavailable: true };

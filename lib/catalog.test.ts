@@ -3,12 +3,11 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
-import { MockAgent, getGlobalDispatcher, setGlobalDispatcher } from "undici";
-import type { get, GetBlobResult } from "@vercel/blob";
+import { get, type GetBlobResult } from "@vercel/blob";
 import { fixturePaintings } from "../data/paintings";
-import { readCatalog, readCatalogForWrite, readStoredCatalog, releaseUnfilledReservation, withPaletteLabels, writeCatalog, catalogSchema, encodeCatalog, MAX_CATALOG_BYTES, type Catalog } from "./catalog";
+import { readCatalog, readCatalogState, readCatalogForWrite, readStoredCatalog, releaseUnfilledReservation, withPaletteLabels, writeCatalog, catalogSchema, encodeCatalog, MAX_CATALOG_BYTES, type Catalog } from "./catalog";
 import { GET as runDailySchedule } from "../app/api/cron/daily-wallpaper/route";
-import { GET as readDailyManifest } from "../app/api/wallpaper/v1/route";
+import { serveDailyWallpaper } from "./daily-wallpaper";
 import { MAX_BATCH, MAX_PAINTINGS } from "./paintings";
 
 test("without Blob credentials the gallery serves the open sample catalog", async () => {
@@ -52,7 +51,7 @@ test("a pending batch can publish using the storage version, not the HTTP ETag",
     };
     if (req.method === "GET" && url.searchParams.get("url") === path) {
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(meta));
-    } else if (req.method === "GET" && url.pathname === `/${path}` && url.searchParams.get("cache") === "0") {
+    } else if (req.method === "GET" && url.pathname === `/${path}`) {
       const current = JSON.stringify(catalog);
       if (changeDuringRead) {
         revision++;
@@ -127,26 +126,8 @@ test("a pending batch can publish using the storage version, not the HTTP ETag",
     if (oldEnvironment === undefined) delete process.env.VERCEL_ENV;
     else process.env.VERCEL_ENV = oldEnvironment;
   });
-  const originalDispatcher = getGlobalDispatcher();
-  const mock = new MockAgent();
-  mock.disableNetConnect();
-  mock.enableNetConnect(`127.0.0.1:${port}`);
-  mock.get("https://local-test.private.blob.vercel-storage.com").intercept({
-    path: "/catalog/v1.json", method: "GET",
-  }).reply(200, () => JSON.stringify(catalog), { headers: { "content-type": "application/json" } }).persist();
-  // The SDK's ESM entry uses native fetch; its CJS entry uses undici.
-  const realFetch = globalThis.fetch;
-  t.mock.method(globalThis, "fetch", (input: string | URL | Request, options?: RequestInit) => {
-    const url = new URL(input instanceof Request ? input.url : input);
-    if (url.href === "https://local-test.private.blob.vercel-storage.com/catalog/v1.json") {
-      return Promise.resolve(new Response(JSON.stringify(catalog), {
-        headers: { "content-type": "application/json" },
-      }));
-    }
-    return realFetch(input, options);
-  });
-  setGlobalDispatcher(mock);
-  t.after(async () => { setGlobalDispatcher(originalDispatcher); await mock.close(); });
+  const readDailyManifest = () => serveDailyWallpaper(() =>
+    readCatalogState((_path, options) => get(`http://127.0.0.1:${port}/catalog/v1.json`, options)));
   const scheduleUrl = "https://toiles.gaby.dev/api/cron/daily-wallpaper";
   const request = () => new Request(scheduleUrl, { headers: { authorization: "Bearer local-test" } });
   assert.equal((await runDailySchedule(new Request(scheduleUrl))).status, 401);
