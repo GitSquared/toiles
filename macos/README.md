@@ -21,7 +21,7 @@ The fixture command generates synthetic pixels and a real manifest using the web
 
 `build.sh [output-directory]` produces an ad-hoc signed `Toiles.app`. No certificate installation, account enrollment, notarization, installation, or release publication occurs. For development, run the app from a stable location when ready to try it; launch at login is opt-in in its menu. An ad-hoc build is not a distributable, notarized release.
 
-The menu contains Refresh Now, Pause/Resume, launch at login, artwork attribution and a details link, and Quit. Images fit proportionally without cropping, with black padding where needed. Full attribution is also available in the credit item's tooltip and on the detail page.
+The menu contains Refresh Now, Pause/Resume, launch at login, artwork attribution and a details link, and Quit. Images fill connected displays proportionally; macOS crops the edges when aspect ratios differ. Full attribution is also available in the credit item's tooltip and on the detail page.
 
 ## Daily contract and integration
 

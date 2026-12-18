@@ -31,7 +31,7 @@ import ToilesCore
                     do {
                         try NSWorkspace.shared.setDesktopImageURL(file, for: screen, options: [
                             .imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue,
-                            .allowClipping: false, .fillColor: NSColor.black
+                            .allowClipping: true
                         ])
                     } catch { failure = error }
                 }
@@ -40,7 +40,11 @@ import ToilesCore
         } catch { NSApp.terminate(nil); return }
         engine.paused = pause
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "photo.artframe", accessibilityDescription: "Toiles")
+        let mark = Bundle.main.url(forResource: "trame-template", withExtension: "pdf").flatMap(NSImage.init(contentsOf:))
+        mark?.size = NSSize(width: 19, height: 19)
+        mark?.isTemplate = true
+        mark?.accessibilityDescription = "Toiles"
+        item.button?.image = mark ?? NSImage(systemSymbolName: "photo.artframe", accessibilityDescription: "Toiles")
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(displays), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(wake), name: NSNotification.Name.NSSystemClockDidChange, object: nil)
