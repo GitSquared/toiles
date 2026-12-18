@@ -20,28 +20,39 @@ Editorial exclusions in `lib/editorial.ts` keep known misses out of the gallery 
 
 ## Public painting image cache
 
-Only successful, published JPEGs at the canonical production gallery receive
-a 30-day Vercel CDN TTL and a one-hour browser TTL. The backing Blob store
-stays private. Preview and generated deployment URLs, query or authenticated
-requests, errors and conditional 304 responses do not populate the edge
-cache. No other routes use this cache policy.
+Only successful published JPEGs on the canonical production origin get a
+long edge TTL: one year for revisioned originals, 30 days for legacy
+unversioned originals. The original's browser TTL remains one hour. Preview,
+generated deployment URLs, query or authenticated requests, errors and
+conditional 304 responses do not populate this cache. The Blob store is private.
+Next.js responsive variants use a seven-day minimum TTL, four widths and WebP
+where supported. No derivative copies are stored in Blob.
 
-To withdraw a painting, first remove it from the published catalog or add an
-editorial exclusion and deploy that change. Verify the origin denies a
-query-suffixed image request. Then, from the linked production Vercel project,
-delete the tag for that ID, not the whole cache:
+Public gallery pages and the daily manifest use the catalog's private Blob CDN
+cache (60 seconds). The manifest itself stays uncached so the daily pick can
+change at Paris midnight. Image and share-card membership, editorial
+exclusions, and Curator mutations still use the authoritative catalog rather than
+relying on a cached publication snapshot.
+
+To withdraw a painting, record the affected revision paths before changing the
+catalog, then remove it from the published catalog or deploy an editorial
+exclusion. Verify that a query-suffixed origin request returns 404. From the
+linked production project, hard-delete the per-painting tag **and** the optimizer
+cache for every previously published source path (including the legacy alias if
+ever used):
 
 ```sh
 vercel cache dangerously-delete --tag painting-<source-id>
+vercel cache dangerously-delete --srcimg /api/art/<source-id>/<revision>
+# Only if the old unversioned path was used as an optimizer source:
+vercel cache dangerously-delete --srcimg /api/art/<source-id>
 ```
 
-[Delete, rather than invalidate](https://vercel.com/docs/caching/cdn-cache/purge),
-so a read cannot receive stale cached artwork while it is refreshed. Verify
-that the ordinary canonical image URL now returns 404, too. The tag deletion
-affects Vercel, not copies already cached by a browser for up to one hour.
-For a still-published artwork, send two GETs from the same region
-(`curl -sS -D - -o /dev/null URL`) and check that `x-vercel-cache`
-reports a `HIT` after warming.
+[Delete, rather than invalidate](https://vercel.com/docs/cli/cache), so an edge
+cannot serve stale artwork while it refreshes. Verify the canonical original,
+share card and a previously warm optimizer URL no longer return the painting.
+Deletion does not recall copies already cached in a visitor's browser or share
+app. Avoid purging the whole project's cache.
 
 ## Backfill painting placeholders
 

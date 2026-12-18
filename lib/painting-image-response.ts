@@ -2,7 +2,8 @@ import type { GetBlobResult } from "@vercel/blob";
 import { artworkUrl, IMAGE_REVISION, MAX_IMAGE_BYTES, MAX_ORIGINAL_BYTES, PAINTING_ID } from "./paintings";
 
 const PUBLIC_ORIGIN = "https://toiles.gaby.dev";
-const EDGE_TTL = 30 * 24 * 60 * 60;
+const LEGACY_EDGE_TTL = 30 * 24 * 60 * 60;
+const REVISIONED_EDGE_TTL = 365 * 24 * 60 * 60;
 const BROWSER_TTL = 60 * 60;
 
 function isPublicImageGet(request: Request, id: string, environment: string | undefined, revision?: string) {
@@ -30,8 +31,8 @@ export function paintingImageError(status: 404 | 503) {
   });
 }
 
-// Call only after confirming the ID is visible and published. Stored artwork
-// is immutable by ID; the per-ID tag is the withdrawal path at Vercel's edge.
+// Call only after confirming the ID is visible and published. Revision URLs
+// identify immutable bytes; the per-ID tag is the withdrawal path at the edge.
 export async function publishedPaintingImage(
   request: Request,
   id: string,
@@ -49,7 +50,7 @@ export async function publishedPaintingImage(
   if (isPublicImageGet(request, id, environment, revision)) {
     // The browser may cache for an hour. Only Vercel's CDN may cache for longer.
     headers.set("Cache-Control", `private, max-age=${BROWSER_TTL}`);
-    headers.set("Vercel-CDN-Cache-Control", `public, s-maxage=${EDGE_TTL}`);
+    headers.set("Vercel-CDN-Cache-Control", `public, s-maxage=${revision ? REVISIONED_EDGE_TTL : LEGACY_EDGE_TTL}`);
     headers.set("Vercel-Cache-Tag", `painting-${id}`);
   }
   headers.set("Content-Type", "image/jpeg");
