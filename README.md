@@ -1,9 +1,11 @@
+<p align="center"><img src="docs/images/trame.svg" width="56" height="56" alt=""></p>
+
 <h1 align="center">Toiles</h1>
 
 <p align="center">A different painting on your wall every day.</p>
 
 <p align="center">
-  <a href="https://toiles.gaby.dev/"><img src="docs/images/toiles-home.webp" alt="The Toiles homepage with Prater Landscape filling the screen" width="1040"></a>
+  <a href="https://toiles.gaby.dev/paintings/nga-199285"><img src="docs/images/sommerspiret.webp" alt="White cliffs above a luminous blue sea, with two small figures looking out from the rocks" width="900"></a>
 </p>
 
 <p align="center"><a href="https://toiles.gaby.dev/">Visit Toiles</a> · <a href="https://toiles.gaby.dev/collection">Browse the collection</a></p>
@@ -35,8 +37,8 @@ Run `npm test` and `npm run typecheck` before submitting changes. See [artwork s
 
 Toiles source code is licensed under the [MIT License](LICENSE). That license does not apply to third-party artwork or museum marks. Check each painting’s rights statement before reusing its scan. [Museum marks](docs/museum-marks.md) identify sources and do not imply endorsement.
 
-Screenshot: [*Prater Landscape*, c. 1831](https://www.clevelandart.org/art/1983.155), Ferdinand Georg Waldmüller. The Cleveland Museum of Art, Andrew R. and Martha Holden Jennings Fund, 1983.155 (CC0).
+Header artwork: [*View of Sommerspiret, the Cliffs of Møn*, 1846](https://www.nga.gov/artworks/199285-view-sommerspiret-cliffs-mon), Georg Emil Libert. National Gallery of Art, Washington (public domain).
 
 ---
 
-###### © 2026 Gabriel Saillard <gabriel@saillard.dev>
+###### © 2026 [Gabriel Saillard](https://gaby.dev/)
