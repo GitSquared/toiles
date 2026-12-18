@@ -8,6 +8,10 @@ import ToilesCore
     private var engine: WallpaperEngine!
     private var timer: Timer?
     private var task: Task<Void, Never>?
+    private var updateTask: Task<Void, Never>?
+    private var updateTimer: Timer?
+    private var availableUpdate: ReleaseUpdate?
+    private var nextUpdateCheck: TimeInterval = 0
     private var pendingRefresh = false
     private var retry = 0
     private var retryDay = ""
@@ -52,12 +56,15 @@ import ToilesCore
             Task { @MainActor in
                 guard let self else { return }
                 let available = path.status == .satisfied
-                if available && !self.online { self.retry = 0; self.refresh() }
+                if available && !self.online { self.retry = 0; self.refresh(); self.checkForAppUpdate() }
                 self.online = available
             }
         }
         network.start(queue: DispatchQueue(label: "Toiles.network"))
-        render(); refresh()
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.checkForAppUpdate() }
+        }
+        render(); refresh(); checkForAppUpdate()
     }
 
     private static func wrappedLines(_ text: String, font: NSFont, width: CGFloat = 240) -> [String] {
@@ -142,8 +149,10 @@ import ToilesCore
         if SMAppService.mainApp.status == .requiresApproval {
             menu.addItem(NSMenuItem(title: "Approve Login Item in Settings…", action: #selector(loginSettings), keyEquivalent: ""))
         }
-        let updates = NSMenuItem(title: "App updates: development build (manual)", action: nil, keyEquivalent: "")
-        updates.isEnabled = false; menu.addItem(updates)
+        if let availableUpdate {
+            menu.addItem(NSMenuItem(title: "Update available: \(availableUpdate.version)…",
+                                    action: #selector(openAppUpdate), keyEquivalent: ""))
+        }
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Toiles", action: #selector(quit), keyEquivalent: "q"))
         for entry in menu.items { entry.target = self }
@@ -186,7 +195,7 @@ import ToilesCore
         render()
     }
     @objc private func manualRefresh() { retry = 0; refresh(force: true) }
-    @objc private func wake() { retry = 0; refresh() }
+    @objc private func wake() { retry = 0; refresh(); checkForAppUpdate() }
     @objc private func displays() { engine.displaysChanged(); retry = 0; refresh() }
     @objc private func togglePause() {
         UserDefaults.standard.set(!pause, forKey: "paused"); engine.paused = pause
@@ -203,7 +212,26 @@ import ToilesCore
     }
     @objc private func loginSettings() { SMAppService.openSystemSettingsLoginItems() }
     @objc private func quit() { NSApp.terminate(nil) }
-    func applicationWillTerminate(_ notification: Notification) { task?.cancel(); network.cancel() }
+    private func checkForAppUpdate() {
+        guard updateTask == nil, ProcessInfo.processInfo.systemUptime >= nextUpdateCheck,
+              let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String else { return }
+        updateTask = Task { @MainActor in
+            defer { updateTask = nil }
+            // An offline/rate-limited check must not change wallpaper state or hide a known update.
+            nextUpdateCheck = ProcessInfo.processInfo.systemUptime + 3600
+            do {
+                availableUpdate = try await ReleaseUpdate.check(installed: version)
+                nextUpdateCheck = ProcessInfo.processInfo.systemUptime + 86400
+                render()
+            } catch {}
+        }
+    }
+    @objc private func openAppUpdate() {
+        if let availableUpdate { NSWorkspace.shared.open(availableUpdate.detailsURL) }
+    }
+    func applicationWillTerminate(_ notification: Notification) {
+        task?.cancel(); updateTask?.cancel(); updateTimer?.invalidate(); network.cancel()
+    }
 }
 
 // This mode exercises the packaged executable without opening a menu, writing

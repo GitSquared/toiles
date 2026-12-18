@@ -2,42 +2,43 @@
 
 <h1 align="center">Toiles</h1>
 
-<p align="center">A different painting on your wall every day.</p>
+<p align="center">A different painting on your Mac every day.</p>
 
 <p align="center">
-  <a href="https://toiles.gaby.dev/paintings/nga-199285"><img src="docs/images/sommerspiret.webp" alt="White cliffs above a luminous blue sea, with two small figures looking out from the rocks" width="900"></a>
+  <a href="https://toiles.gaby.dev/paintings/smk-498"><img src="docs/images/skarreso-share.jpg" alt="Toiles share card for Udsigt over Skarre Sø, a landscape by P.C. Skovgaard" width="900"></a>
 </p>
 
-<p align="center"><a href="https://toiles.gaby.dev/">Visit Toiles</a> · <a href="https://toiles.gaby.dev/collection">Browse the collection</a></p>
+<p align="center"><a href="https://toiles.gaby.dev/">Toile of the day</a> · <a href="https://toiles.gaby.dev/collection">Explore the collection</a></p>
 
-Toiles brings atmospheric paintings from open-access museum collections to your desktop. The website features one painting a day, and the collection keeps growing as the Curator finds new work each week. Each painting has its own page, with the artist, museum, and a link back to the original.
+Toiles is a little macOS menu bar app that puts a full-resolution painting on your desktop. It follows the **Toile of the day** on the website, so there’s something new to come back to tomorrow. Or keep the one you love.
 
-The macOS menu bar app follows the same daily pick in full resolution. Pin a favourite when you want to keep it around. A signed public download is not available yet.
+## Install
 
-## How it works
+Toiles requires **macOS 13 or later**. The first public download isn’t out yet. When it’s ready, get the signed DMG from [GitHub Releases](https://github.com/GitSquared/toiles/releases), open it, and drag **Toiles** into **Applications**.
 
-- **Gallery.** Next.js serves the collection and a read-only [daily wallpaper feed](https://toiles.gaby.dev/api/wallpaper/v1). The site stores the best verified scan of each work and generates smaller previews on demand.
-- **Curator.** A weekly Vercel Workflow checks open-access museum sources and shows candidate images to Gemini. Museum records determine rights and attribution; the model judges the image as a wallpaper. If the model is unavailable, the run fails without publishing.
-- **Storage.** A private Vercel Blob store holds the catalog and versioned originals. The catalog retains provenance; museum credentials and personal collections are not needed to browse.
+To try it now on a Mac with Swift installed, run `./macos/build.sh` from a checkout. Move the resulting `macos/.build/bundle/Toiles.app` to **Applications** and open it. This is a local development build, not the signed download.
 
-## Run locally
+## In the menu bar
 
-Use Node.js 26:
+- **Follow the Toile of the day.** The app refreshes at midnight in Paris or catches up when your Mac wakes or reconnects. If a refresh fails, your last wallpaper stays put.
+- **Pin current Toile** keeps the painting on your desktop until you’re ready to follow the daily pick again.
+- **Learn more** takes you to the artwork, its credits, and the museum’s original record.
+- **Launch at Login** is optional. No Toiles account is needed.
+- **Update available** appears when there’s a newer Mac release. It opens GitHub; the app doesn’t download or install updates itself.
 
-```sh
-npm ci
-npm run dev
-```
+## Meet the Curator
 
-Open [localhost:3000](http://localhost:3000). Without credentials, the gallery uses a small sample catalog; it may still fetch images from their public museum URLs. No model or storage credentials are needed for local browsing.
+Each week, the Curator looks through open-access museum collections for paintings that work on a desktop: landscapes with room to breathe, unusual light, and details worth coming back to. The collection grows a little at a time. Every artwork page credits its artist and museum and links back to the original.
 
-Run `npm test` and `npm run typecheck` before submitting changes. See [artwork sources](docs/sources.md) for admission and refresh rules and [operations](docs/operations.md) for the schedule, storage configuration, and maintenance routes.
+## Development
+
+See the [macOS build and test guide](macos/README.md), [artwork sources](docs/sources.md), and [website operations](docs/operations.md). To browse a sample collection locally, use Node.js 26 and run `npm ci` followed by `npm run dev`. No storage or model credentials are needed for the sample.
 
 ## License and credits
 
-Toiles source code is licensed under the [MIT License](LICENSE). That license does not apply to third-party artwork or museum marks. Check each painting’s rights statement before reusing its scan. [Museum marks](docs/museum-marks.md) identify sources and do not imply endorsement.
+The source code is [MIT licensed](LICENSE). Artwork and museum marks aren’t covered by that license; see each work’s rights statement. [Museum marks](docs/museum-marks.md) identify sources and don’t imply endorsement.
 
-Header artwork: [*View of Sommerspiret, the Cliffs of Møn*, 1846](https://www.nga.gov/artworks/199285-view-sommerspiret-cliffs-mon), Georg Emil Libert. National Gallery of Art, Washington (public domain).
+Header artwork: [*Udsigt over Skarre Sø*](https://toiles.gaby.dev/paintings/smk-498), P.C. Skovgaard, 1845. SMK – National Gallery of Denmark, Copenhagen (CC0).
 
 ---
 
