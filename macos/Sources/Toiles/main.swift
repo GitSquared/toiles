@@ -60,33 +60,23 @@ import ToilesCore
         render(); refresh()
     }
 
-    private static func fitted(_ text: String, font: NSFont, width: CGFloat = 240) -> String {
+    private static func wrappedLines(_ text: String, font: NSFont, width: CGFloat = 240) -> [String] {
         func fits(_ value: String) -> Bool { (value as NSString).size(withAttributes: [.font: font]).width <= width }
-        guard !fits(text) else { return text }
-        var prefix = ""
-        for character in text {
-            guard fits(prefix + String(character) + "…") else { break }
-            prefix.append(character)
+        var lines: [String] = []
+        var line = ""
+        for word in text.split(whereSeparator: \.isWhitespace).map(String.init) {
+            let next = line.isEmpty ? word : line + " " + word
+            if fits(next) { line = next; continue }
+            if !line.isEmpty { lines.append(line); line = "" }
+            if fits(word) { line = word; continue }
+            for character in word {
+                let piece = line + String(character)
+                if !fits(piece), !line.isEmpty { lines.append(line); line = String(character) }
+                else { line = piece }
+            }
         }
-        return prefix.trimmingCharacters(in: .whitespaces) + "…"
-    }
-
-    private static func creditLines(_ text: String) -> [String] {
-        let font = NSFont.menuFont(ofSize: 11)
-        let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
-        var first = ""
-        var count = 0
-        for word in words {
-            let next = first.isEmpty ? word : first + " " + word
-            guard fitted(next, font: font) == next else { break }
-            first = next
-            count += 1
-        }
-        if count == 0 { return text.isEmpty ? [] : [fitted(text, font: font)] }
-        if count == words.count { return [first] }
-        let edge = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "·"))
-        let second = words.dropFirst(count).joined(separator: " ").trimmingCharacters(in: edge)
-        return [first.trimmingCharacters(in: edge), fitted(second, font: font)].filter { !$0.isEmpty }
+        if !line.isEmpty { lines.append(line) }
+        return lines
     }
 
     private static func dayHeading(_ day: String) -> String {
@@ -107,10 +97,14 @@ import ToilesCore
         return "Toile of the day: \(month) \(formattedDay), \(dateFormat.string(from: date))"
     }
 
-    private static func labelItem(_ title: String, tooltip: String? = nil, font: NSFont? = nil) -> NSMenuItem {
+    private static func labelItem(_ title: String, secondary: Bool = false) -> NSMenuItem {
         let row = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        if let font { row.attributedTitle = NSAttributedString(string: title, attributes: [.font: font]) }
-        row.toolTip = tooltip
+        if secondary {
+            row.attributedTitle = NSAttributedString(string: title, attributes: [
+                .font: NSFont.menuFont(ofSize: 11),
+                .foregroundColor: NSColor.secondaryLabelColor
+            ])
+        }
         row.isEnabled = false
         return row
     }
@@ -119,18 +113,28 @@ import ToilesCore
         let menu = NSMenu(); menu.autoenablesItems = false
         if let art = engine.current {
             menu.addItem(Self.labelItem(Self.dayHeading(art.date)))
-            menu.addItem(Self.labelItem(Self.fitted(art.title, font: .menuFont(ofSize: 0)),
-                                        tooltip: art.title, font: .boldSystemFont(ofSize: NSFont.menuFont(ofSize: 0).pointSize)))
-            for line in Self.creditLines(art.attribution) {
-                menu.addItem(Self.labelItem(line, tooltip: art.attribution, font: .menuFont(ofSize: 11)))
+            for line in Self.wrappedLines(art.title, font: .menuFont(ofSize: 0)) {
+                menu.addItem(Self.labelItem(line))
             }
-            menu.addItem(NSMenuItem(title: "View Artwork…", action: #selector(details), keyEquivalent: ""))
+            // Wrap the complete attribution in native rows without repeating it in tooltips.
+            for line in Self.wrappedLines(art.attribution, font: .menuFont(ofSize: 11)) {
+                let display = line.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "·")))
+                if !display.isEmpty { menu.addItem(Self.labelItem(display, secondary: true)) }
+            }
+            menu.addItem(NSMenuItem(title: "Learn more", action: #selector(details), keyEquivalent: ""))
         }
-        if let status = pause ? "Paused" : message { menu.addItem(Self.labelItem(status)) }
+        if let status = pause ? "Wallpaper pinned" : message { menu.addItem(Self.labelItem(status)) }
         menu.addItem(.separator())
         let refresh = NSMenuItem(title: "Refresh Now", action: #selector(manualRefresh), keyEquivalent: "r")
         refresh.isEnabled = !pause && task == nil; menu.addItem(refresh)
-        menu.addItem(NSMenuItem(title: pause ? "Resume" : "Pause", action: #selector(togglePause), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: pause ? "Follow Toile of the day" : "Pin current toile",
+                                action: #selector(togglePause), keyEquivalent: ""))
+        let pinHelp = pause
+            ? "Unpin this wallpaper and follow the Toile of the day again"
+            : "Stay with the current wallpaper and stop following the Toile of the day for now"
+        for line in Self.wrappedLines(pinHelp, font: .menuFont(ofSize: 11), width: 215) {
+            menu.addItem(Self.labelItem(line, secondary: true))
+        }
         let login = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off; menu.addItem(login)
         if SMAppService.mainApp.status == .requiresApproval {
