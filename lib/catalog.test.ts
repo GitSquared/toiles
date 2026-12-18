@@ -134,6 +134,17 @@ test("a pending batch can publish using the storage version, not the HTTP ETag",
   mock.get("https://local-test.private.blob.vercel-storage.com").intercept({
     path: "/catalog/v1.json", method: "GET",
   }).reply(200, () => JSON.stringify(catalog), { headers: { "content-type": "application/json" } }).persist();
+  // The SDK's ESM entry uses native fetch; its CJS entry uses undici.
+  const realFetch = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", (input: string | URL | Request, options?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (url.href === "https://local-test.private.blob.vercel-storage.com/catalog/v1.json") {
+      return Promise.resolve(new Response(JSON.stringify(catalog), {
+        headers: { "content-type": "application/json" },
+      }));
+    }
+    return realFetch(input, options);
+  });
   setGlobalDispatcher(mock);
   t.after(async () => { setGlobalDispatcher(originalDispatcher); await mock.close(); });
   const scheduleUrl = "https://toiles.gaby.dev/api/cron/daily-wallpaper";
