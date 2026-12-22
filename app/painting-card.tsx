@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { blurPlaceholder } from "../lib/painting-blurhash";
 import { artworkUrl, type Painting } from "../lib/paintings";
+import { cardImageUrl, cardImageSrcSet } from "../lib/image-variants";
 
 export function ArtworkImage({ src, priority = false, painting }: { src: string; priority?: boolean; painting: Painting }) {
   const [unavailable, setUnavailable] = useState(false);
@@ -31,29 +32,16 @@ function PaintingPreview({ painting, sizes }: { painting: Painting; sizes: strin
   const [optimizedLoaded, setOptimizedLoaded] = useState(false);
   const placeholder = blurPlaceholder(painting.blurHash);
   const localOriginal = artworkUrl(painting.id, painting.imageRevision);
-  if (!optimizedFailed && painting.imageUrl === `https://toiles.gaby.dev${localOriginal}`) {
-    const derivative = (width: number) => `https://toiles.gaby.dev/_next/image?url=${encodeURIComponent(localOriginal)}&w=${width}&q=75`;
-    return <img src={derivative(512)}
-      style={!optimizedLoaded && placeholder ? { backgroundImage: `url("${placeholder}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
-      onLoad={() => setOptimizedLoaded(true)} srcSet={[384, 512, 768, 1024].map(width => `${derivative(width)} ${width}w`).join(", ")}
-      sizes={sizes} loading="lazy" decoding="async" alt="" onError={() => setOptimizedFailed(true)} />;
-  }
-  if (optimizedFailed || painting.imageUrl !== localOriginal) {
+  const origin = painting.imageUrl === `https://toiles.gaby.dev${localOriginal}` ? "https://toiles.gaby.dev" : "";
+  if (optimizedFailed || (!origin && painting.imageUrl !== localOriginal)) {
     return <ArtworkImage src={painting.thumbnailUrl || painting.imageUrl} painting={painting} />;
   }
-  return (
-    <Image
-      src={localOriginal}
-      placeholder={placeholder ? "blur" : "empty"}
-      blurDataURL={placeholder}
-      alt=""
-      fill
-      sizes={sizes}
-      quality={75}
-      loading="lazy"
-      onError={() => setOptimizedFailed(true)}
-    />
-  );
+  // Explicit card candidates prevent the newly enabled hero sizes from
+  // increasing collection-grid bandwidth or variant cardinality.
+  return <img src={cardImageUrl(localOriginal, 512, origin)}
+    style={!optimizedLoaded && placeholder ? { backgroundImage: `url("${placeholder}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
+    onLoad={() => setOptimizedLoaded(true)} srcSet={cardImageSrcSet(localOriginal, origin)}
+    sizes={sizes} loading="lazy" decoding="async" alt="" onError={() => setOptimizedFailed(true)} />;
 }
 
 
