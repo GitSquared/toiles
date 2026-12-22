@@ -31,7 +31,7 @@ long edge TTL: one year for revisioned originals, 30 days for legacy
 unversioned originals. The original's browser TTL remains one hour. Preview,
 generated deployment URLs, query or authenticated requests, errors and
 conditional 304 responses do not populate this cache. The Blob store is private.
-Next.js responsive variants use a seven-day minimum TTL, four widths and WebP
+Next.js responsive variants use a seven-day minimum TTL, four gallery widths plus larger hero-only widths (1600, 2048, 2560 and 3840 px), and WebP
 where supported. No derivative copies are stored in Blob.
 
 Public gallery pages and the daily manifest use the catalog's private Blob CDN

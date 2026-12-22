@@ -1,7 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
 import { artworkUrl, type Painting } from "../lib/paintings";
-import { DEFAULT_FILTERS, paintingHref, type GalleryFilters } from "../lib/gallery-filter";
 import { blurPlaceholder } from "../lib/painting-blurhash";
 import { isoWeekLabel, type CuratorDrop } from "../lib/home-editorial";
 import { previewRailImage, matchingPublishedPainting, type PreviewCuratorDrop } from "../lib/preview-curator-drop";
@@ -9,8 +7,9 @@ import { previewRailImage, matchingPublishedPainting, type PreviewCuratorDrop } 
 import { PaintingCard } from "./painting-card";
 import { CuratorRail } from "./curator-rail";
 import { SiteNav } from "./site-nav";
+import { HomePaintingLink } from "./home-viewer";
 
-export function DailyHero({ painting, filters, selected = false }: { painting?: Painting; filters?: GalleryFilters; selected?: boolean }) {
+export function DailyHero({ painting, selected = false }: { painting?: Painting; selected?: boolean }) {
   const placeholder = blurPlaceholder(painting?.blurHash);
   const fromCatalog = painting?.imageUrl === artworkUrl(painting?.id ?? "", painting?.imageRevision);
   return (
@@ -21,7 +20,7 @@ export function DailyHero({ painting, filters, selected = false }: { painting?: 
         unoptimized={!fromCatalog}
         alt=""
         fill
-        sizes="100vw"
+        sizes={painting.width && painting.height ? `(max-aspect-ratio: ${painting.width}/${painting.height}) ${Math.ceil(100 * painting.width / painting.height)}vh, 100vw` : "100vw"}
         placeholder={placeholder ? "blur" : "empty"}
         blurDataURL={placeholder}
         loading={selected ? "lazy" : "eager"}
@@ -42,17 +41,17 @@ export function DailyHero({ painting, filters, selected = false }: { painting?: 
             Download menu bar app
           </a>
         </div>
-        {painting && <Link className="daily-hero-credit" href={paintingHref(painting.id, filters ?? DEFAULT_FILTERS)} scroll={false}>
+        {painting && <HomePaintingLink className="daily-hero-credit" painting={painting}>
           <div className="daily-hero-credit-title"><span>Toile of the day:</span> <cite>{painting.title}</cite></div>
           <p>{[painting.artist, painting.date, painting.sourceName].filter(Boolean).join(" · ")}</p>
-        </Link>}
+        </HomePaintingLink>}
       </div>
     </header>
   );
 }
 
-export function CuratorShelf({ drop, previewDrop, previewPaintings, filters }: {
-  drop?: CuratorDrop; previewDrop?: PreviewCuratorDrop; previewPaintings?: Painting[]; filters: GalleryFilters;
+export function CuratorShelf({ drop, previewDrop, previewPaintings }: {
+  drop?: CuratorDrop; previewDrop?: PreviewCuratorDrop; previewPaintings?: Painting[];
 }) {
   const published = previewDrop ?? drop;
   const preview = !published && Boolean(previewPaintings?.length);
@@ -74,9 +73,9 @@ export function CuratorShelf({ drop, previewDrop, previewPaintings, filters }: {
                   srcSet: ([384, 512, 768, 1024] as const).map((width) => `${previewRailImage(painting, width)} ${width}w`).join(", "),
                 }} />
               </a>
-            : <Link href={paintingHref(painting.id, filters)} scroll={false} aria-label={painting.title} className="painting">
+            : <HomePaintingLink painting={painting} label={painting.title} className="painting">
                 <PaintingCard painting={painting} />
-              </Link>}
+              </HomePaintingLink>}
 
         </li>;
         })}
