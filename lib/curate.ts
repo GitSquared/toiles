@@ -1,4 +1,4 @@
-import { generateText, Output } from "ai";
+import { generateText, Output, type FilePart, type TextPart } from "ai";
 import { z } from "zod";
 import { prepareThumbnail, type Thumbnail } from "./palette";
 import { MAX_BATCH, PAINTING_ID, type Candidate } from "./paintings";
@@ -141,14 +141,14 @@ export function requireCuratorGateway() {
 // project's existing Vercel AI Gateway identity. It never upgrades the plan and
 // never holds a key of its own.
 async function gatewayRanker({ shortlist, thumbnails, count, model, rubric = TASTE_RUBRIC }: VisualRankerInput) {
-  const content: Array<{ type: "text"; text: string } | { type: "image"; image: Uint8Array; mediaType: string }> = [
+  const content: Array<TextPart | FilePart> = [
     { type: "text", text: `Choose up to ${count} of the following paintings for this collection. Return only ids that appear below, best first, and fewer if fewer qualify.` },
   ];
   for (const candidate of shortlist) {
     const label = [candidate.title, candidate.artist, candidate.date].filter(Boolean).join(" — ");
     content.push({ type: "text", text: `${candidate.id}: ${label}` });
     const image = thumbnails.get(candidate.id);
-    if (image) content.push({ type: "image", image, mediaType: "image/jpeg" });
+    if (image) content.push({ type: "file", data: image, mediaType: "image/jpeg" });
   }
   const result = await generateText({
     model,
