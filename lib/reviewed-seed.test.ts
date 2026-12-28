@@ -4,10 +4,10 @@ import type { Candidate } from "./paintings";
 import { parseApprovedImages, resolveReviewedSeed } from "./reviewed-seed";
 
 const first = "cma-171296";
-const second = "cma-152006";
+const second = "cma-151298";
 const reviewed = "https://openaccess-cdn.clevelandart.org/2014.12/2014.12_web.jpg";
 const alternate = "https://openaccess-cdn.clevelandart.org/2014.12/alternate_web.jpg";
-const secondImage = "https://openaccess-cdn.clevelandart.org/1984.59/1984.59_web.jpg";
+const secondImage = "https://openaccess-cdn.clevelandart.org/1983.155/1983.155_web.jpg";
 function art(id: string, upstreamImage: string): Candidate {
   return {
     id, upstreamImage, title: "Vale of Kashmir", artist: "Robert S. Duncanson",
