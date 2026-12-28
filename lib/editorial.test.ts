@@ -4,7 +4,7 @@ import { GET as getPaintingImage } from "../app/api/art/[id]/route";
 import { GET as getVersionedPaintingImage } from "../app/api/art/[id]/[revision]/route";
 import { isEditoriallyExcluded, visiblePaintings } from "./editorial";
 
-const declined = ["cma-147016", "cma-98000", "met-439343", "cma-135964", "met-36090", "smk-398", "cma-136296"];
+const declined = ["cma-147016", "cma-98000", "met-439343", "cma-135964", "met-36090", "smk-398", "smk-3672", "cma-136296"];
 const kept = ["cma-142394", "met-439344", "tepapa-41318"];
 
 test("only the explicitly declined paintings are hidden without changing stored metadata", () => {

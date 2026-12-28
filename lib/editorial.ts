@@ -7,6 +7,7 @@ const excludedIds = new Set([
   "cma-135964", // Text-heavy scroll
   "met-36090", // Text dominates the composition
   "smk-398", // Frame and calibration target visible
+  "smk-3672", // Blurry monochrome reproduction, not suitable as a wallpaper
   "cma-136296", // Extreme scroll aspect ratio
 ]);
 
