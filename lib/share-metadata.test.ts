@@ -20,7 +20,7 @@ test("a painting has an unfiltered production canonical and a versioned, optimiz
   assert.equal(metadata.alternates?.canonical, page);
   assert.equal(metadata.openGraph?.url, page);
   assert.equal(metadata.openGraph?.title, "A landscape on view — Toiles");
-  assert.equal(metadata.openGraph?.description, "Thomas Gainsborough · c. 1782–1783 · National Gallery of Art (Washington). CC0.");
+  assert.equal(metadata.openGraph?.description, "Ferdinand Georg Waldmüller · c. 1831 · National Gallery of Art (Washington). CC0.");
   assert.equal(metadata.twitter?.card, "summary_large_image");
   const image = artworkShareImage(preferred);
   assert.ok(image);

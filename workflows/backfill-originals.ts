@@ -1,5 +1,5 @@
 import { get } from "@vercel/blob";
-import { inspectArtwork, makeStorableOriginal, superiorScan } from "../lib/artwork-original";
+import { hasWallpaperResolution, inspectArtwork, makeStorableOriginal, superiorScan } from "../lib/artwork-original";
 import { storeOriginal } from "../lib/artwork-original-store";
 import { imagePath, readCatalogForWrite, readStoredCatalog, writeCatalog } from "../lib/catalog";
 import { isEditoriallyExcluded } from "../lib/editorial";
@@ -58,6 +58,7 @@ async function checkOriginal(id: string, apply: boolean, byteBudget: number) {
     from: { width: current.width, height: current.height, bytes: current.imageBytes },
     to: { width: next.width, height: next.height, bytes: next.imageBytes },
   };
+  if (!hasWallpaperResolution(next)) return { id, outcome: "below-wallpaper-resolution", ...metrics };
   if (!superiorScan(current, next)) return { id, outcome: "not-a-like-for-like-upgrade", ...metrics };
   if (!apply) return { id, outcome: "would-upgrade", ...metrics };
 

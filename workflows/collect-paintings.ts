@@ -4,9 +4,8 @@ import { getRun } from "workflow/api";
 import { blobEnabled, imagePath, readCatalogForWrite, releaseUnfilledReservation, writeCatalog, type Catalog } from "../lib/catalog";
 import { curate, gatewayAvailable, type CurationResult, type CurationUsage } from "../lib/curate";
 import { isEditoriallyExcluded } from "../lib/editorial";
-import { blurHashFromJpeg, prepareThumbnail } from "../lib/palette";
 import { resolveReviewedSeed, type ApprovedImages } from "../lib/reviewed-seed";
-import { inspectArtwork, makeStorableOriginal, superiorScan } from "../lib/artwork-original";
+import { inspectWallpaper, qualifyingOriginal } from "../lib/artwork-original";
 import { storeOriginal } from "../lib/artwork-original-store";
 import { MAX_IMAGE_BYTES, type Candidate, type Metadata } from "../lib/paintings";
 import { curateWeekly } from "../lib/proposals";
@@ -145,17 +144,20 @@ async function storePainting(candidate: Candidate): Promise<Metadata | null> {
   }
   if (originalImage) {
     try {
-      const { bytes: original, info: full } = await makeStorableOriginal(await downloadOriginal(candidate));
-      const preview = await inspectArtwork(bytes);
-      if (superiorScan(preview, full)) {
-        await storeOriginal(candidate.id, original, full);
-        return { ...metadata, ...full, palette: metadata.palette ?? full.palette };
+      const original = await qualifyingOriginal(bytes, await downloadOriginal(candidate));
+      if (original) {
+        await storeOriginal(candidate.id, original.bytes, original.info);
+        return { ...metadata, ...original.info };
       }
     } catch (error) {
       console.warn("Toiles kept the museum web scan instead of the original", candidate.id,
         error instanceof Error ? error.name : "UnknownError");
     }
   }
+  // An original that was unavailable or too small never lowers the floor:
+  // a web fallback must itself be a decoded 1440p-or-better JPEG.
+  const info = await inspectWallpaper(bytes).catch(() => null);
+  if (!info) return null;
   const path = imagePath(candidate.id);
   try {
     await put(path, new Blob([bytes], { type: "image/jpeg" }), {
@@ -168,23 +170,16 @@ async function storePainting(candidate: Candidate): Promise<Metadata | null> {
       throw error;
     }
     // A prior attempt may have stored different bytes at the immutable path.
-    const { blurHash: _upstreamHash, ...rest } = metadata;
+    // Re-check the actual stored image, including its palette and dimensions.
     const stored = await readLimited(new Response(existing.stream), MAX_IMAGE_BYTES).catch(() => null);
-    const blurHash = stored && blurHashFromJpeg(stored);
-    return blurHash ? { ...rest, blurHash } : rest;
+    const storedInfo = stored && await inspectWallpaper(stored).catch(() => null);
+    if (!storedInfo) return null;
+    const { imageRevision: _revision, ...legacyInfo } = storedInfo;
+    return { ...metadata, ...legacyInfo };
   }
-  // The thumbnail pass usually labelled the work. If it did not, label from the
-  // stored asset rather than leaving the collection without a light/dark side.
-  if (metadata.blurHash && metadata.palette && metadata.width != null && metadata.height != null) return metadata;
-  const tone = prepareThumbnail(bytes);
-  if (!tone) return metadata;
-  return {
-    ...metadata,
-    palette: metadata.palette ?? tone.palette,
-    blurHash: metadata.blurHash ?? tone.blurHash,
-    width: metadata.width ?? tone.width,
-    height: metadata.height ?? tone.height,
-  };
+  // The legacy web path does not carry an image revision in its public URL.
+  const { imageRevision: _revision, ...legacyInfo } = info;
+  return { ...metadata, ...legacyInfo };
 }
 
 async function publishBatch(day: string, runId: string, assets: Metadata[], usage: CurationUsage) {

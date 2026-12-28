@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import sharp from "sharp";
-import { inspectArtwork, superiorScan } from "./artwork-original";
+import { inspectArtwork, inspectWallpaper, hasWallpaperResolution, qualifyingOriginal, makeStorableOriginal, superiorScan } from "./artwork-original";
 import { artworkUrl, candidateSchema } from "./paintings";
 import { planPaintingOperation } from "./painting-cron";
 import { asMetCandidate } from "./sources/met";
@@ -43,4 +43,37 @@ test("original rescan defaults to dry-run and only accepts bounded painting IDs"
   assert.deepEqual(planPaintingOperation("POST", day, {task: "originals", ids: ["https://example.com"], apply: true}),
     {error: "Invalid originals batch"});
   assert.deepEqual(planPaintingOperation("GET", day), {task: "weekly", day});
+});
+
+async function scan(width: number, height: number) {
+  return sharp({ create: { width, height, channels: 3, background: "#777" } }).jpeg().toBuffer();
+}
+
+test("actual decoded wallpaper bytes must meet both dimensions, including legacy reuse", async () => {
+  for (const [width, height] of [[1600, 1083], [2560, 1439], [2559, 1440]]) {
+    assert.equal(await inspectWallpaper(await scan(width, height)), null);
+  }
+  const exact = await inspectWallpaper(await scan(2560, 1440));
+  assert.deepEqual([exact?.width, exact?.height], [2560, 1440]);
+  assert.equal(hasWallpaperResolution({width: 3840, height: 1440}), true);
+  assert.equal(await inspectWallpaper(Buffer.from([0xff, 0xd8, 0xff, 0xd9])).catch(() => null), null);
+});
+
+test("a small review scan can lead to a qualifying original of the same composition", async () => {
+  const preview = await scan(1600, 1083);
+  assert.equal(await inspectWallpaper(preview), null);
+  const original = await qualifyingOriginal(preview, await scan(3200, 2166));
+  assert.deepEqual([original?.info.width, original?.info.height], [3200, 2166]);
+  assert.equal(await qualifyingOriginal(preview, await scan(2400, 1624)), null);
+  assert.equal(await qualifyingOriginal(preview, await scan(3200, 1600)), null);
+  const failed = await qualifyingOriginal(preview, Buffer.from([])).catch(() => null);
+  assert.equal(failed, null);
+  assert.equal(await inspectWallpaper(preview), null);
+});
+
+test("re-encoding to meet delivery constraints never enlarges a tiny TIFF", async () => {
+  const low = await sharp({ create: { width: 1200, height: 800, channels: 3, background: "#ccc" } }).tiff().toBuffer();
+  const original = await makeStorableOriginal(low);
+  assert.deepEqual([original.info.width, original.info.height], [1200, 800]);
+  assert.equal(hasWallpaperResolution(original.info), false);
 });

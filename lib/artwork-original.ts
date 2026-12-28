@@ -59,3 +59,23 @@ export async function makeStorableOriginal(input: Uint8Array) {
   }
   throw new Error("Original does not fit the safe image budget");
 }
+
+/** Only wallpaper-sized scans may enter the published collection. The
+ * thumbnail seen by the Curator is intentionally not subject to this gate. */
+export function hasWallpaperResolution(info: { width: number; height: number }) {
+  return info.width >= 2560 && info.height >= 1440;
+}
+
+/** Inspect the actual final JPEG, not dimensions supplied by the adapter. */
+export async function inspectWallpaper(bytes: Uint8Array) {
+  const info = await inspectArtwork(bytes);
+  return hasWallpaperResolution(info) ? info : null;
+}
+
+/** Review previews may be small provided the original is a real upgrade of
+ * the same composition and survives the existing byte cap above the floor. */
+export async function qualifyingOriginal(preview: Uint8Array, input: Uint8Array) {
+  const original = await makeStorableOriginal(input);
+  const review = await inspectArtwork(preview);
+  return hasWallpaperResolution(original.info) && superiorScan(review, original.info) ? original : null;
+}

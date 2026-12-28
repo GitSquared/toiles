@@ -6,7 +6,6 @@
 import type { Painting } from "../lib/paintings";
 
 const entries = [
-  ["152006", "Rocky, Wooded Landscape with a Dell and Weir", "Thomas Gainsborough", "c. 1782–1783", "1984.59", "Mr. and Mrs. William H. Marlatt Fund", 1166, 893],
   ["151298", "Prater Landscape", "Ferdinand Georg Waldmüller", "c. 1831", "1983.155", "Andrew R. and Martha Holden Jennings Fund", 1106, 893],
   ["171296", "Vale of Kashmir", "Robert S. Duncanson", "1867", "2014.12", "Sundry Purchase Fund", 900, 492],
   ["139454", "Landscape", "Sōami", "early 1500s", "1963.262", "John L. Severance Fund", 764, 893],
