@@ -9,10 +9,18 @@ import { TASTE_RUBRIC } from "./taste";
 // already passed a source adapter enter this list.
 const SHORTLIST_LIMIT = MAX_BATCH;
 
-// Fixed-set preview: 2.5 + revised rubric selected six suitable works with
-// no misses; 3.1 picked five with no misses at roughly 9x estimated token cost.
-export const DEFAULT_CURATOR_MODEL = "google/gemini-2.5-flash-lite";
-export const ALTERNATE_CURATOR_MODEL = "google/gemini-3.1-flash-lite";
+// Both models support image input and structured outputs on Token Pass.
+// Prefer the faster, cheaper model; use the alternate only when explicitly
+// requested by the operator or the read-only comparison.
+export const DEFAULT_CURATOR_MODEL = "zai/glm-5.3-flash";
+export const ALTERNATE_CURATOR_MODEL = "moonshotai/kimi-k3.1-pro";
+
+function curatorModel(model: string): string {
+  if (model !== DEFAULT_CURATOR_MODEL && model !== ALTERNATE_CURATOR_MODEL) {
+    throw new Error("Curator model must be a supported Token Pass vision model (see TOILES_CURATOR_MODEL)");
+  }
+  return model;
+}
 
 // A conservative landscape gate with two parts: shape and subject. A wide,
 // non-square image is a wallpaper shape, not evidence that a work depicts a
@@ -151,12 +159,17 @@ async function gatewayRanker({ shortlist, thumbnails, count, model, rubric = TAS
     if (image) content.push({ type: "file", data: image, mediaType: "image/jpeg" });
   }
   const result = await generateText({
-    model,
+    model: curatorModel(model),
+    // Fail closed on depleted allowance, pacing or provider errors instead of
+    // letting standard Gateway credentials consume paid credit on another route.
+    providerOptions: { gateway: { only: ["token-pass"] } },
+    reasoning: "low",
     system: rubric,
     messages: [{ role: "user", content }],
     output: Output.object({ schema: response }),
     maxRetries: 0,
-    maxOutputTokens: 400,
+    // The models count reasoning toward the output budget as well as the picks.
+    maxOutputTokens: 1024,
     timeout: 30_000,
   });
   return {
@@ -187,7 +200,7 @@ export async function curate(
   options: CurateOptions = {},
 ): Promise<CurationResult> {
   if (!options.rank) requireCuratorGateway();
-  const model = options.model ?? process.env.TOILES_CURATOR_MODEL ?? DEFAULT_CURATOR_MODEL;
+  const model = curatorModel(options.model ?? process.env.TOILES_CURATOR_MODEL ?? DEFAULT_CURATOR_MODEL);
   if (count < 1) return { selected: [], usage: emptyUsage(model) };
   const load = options.loadThumbnail ?? loadThumbnailFromSource;
   const { shortlist, thumbnails } = await prepareShortlist(candidates, load);
@@ -198,9 +211,9 @@ export async function curate(
   return { selected: resolvePicks(modelPool, ranked.ids, count), usage: ranked.usage };
 }
 
-// A small, fixed comparison between the default curator candidate and the
-// previous Flash-Lite. It only runs through the gateway when the operator asks
-// for it; the repository does not claim a winner on its behalf.
+// A small, fixed comparison between two Token Pass vision models. It only
+// runs through the gateway when the operator asks for it; the repository does
+// not claim a winner on its behalf.
 export async function compareCurators(
   candidates: Candidate[],
   count: number,

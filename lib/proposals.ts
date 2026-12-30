@@ -49,7 +49,7 @@ function combinedUsage(ranked: CurationResult[]): CurationResult["usage"] {
   }), { model: null as string | null, calls: 0, images: 0, inputTokens: 0, outputTokens: 0 });
 }
 
-/** Pick only Gemini-approved images, taking the best from each pool in turn. */
+/** Pick only curator-approved images, taking the best from each pool in turn. */
 export async function curateWeekly(
   eligible: Candidate[], count: number, rank: typeof curate = curate,
 ): Promise<CurationResult> {
