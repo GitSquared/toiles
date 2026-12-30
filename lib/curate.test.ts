@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  DEFAULT_CURATOR_MODEL, compareCurators, curate, eligibleForModel, hasLandscapeShape,
+  ALTERNATE_CURATOR_MODEL, DEFAULT_CURATOR_MODEL, compareCurators, curate, eligibleForModel, hasLandscapeShape,
   modelCandidates, type ThumbnailLoader, type VisualRanker,
 } from "./curate";
 import { MAX_BATCH, type Candidate } from "./paintings";
@@ -236,7 +236,7 @@ test("the curator comparison runs both models on one fixed shortlist", async () 
     return { ids: shortlist.map((item) => item.id), usage: { model, calls: 1, images: shortlist.length, inputTokens: 0, outputTokens: 0 } };
   };
   const results = await compareCurators(candidates, 2, { loadThumbnail: loader(), rank });
-  assert.deepEqual(models, ["google/gemini-2.5-flash-lite", "google/gemini-3.1-flash-lite"]);
+  assert.deepEqual(models, ["zai/glm-5.3-flash", "moonshotai/kimi-k3.1-pro"]);
   assert.deepEqual(results.map((result) => result.model), models);
 });
 
@@ -252,4 +252,72 @@ test("curator never judges a candidate from the title alone", async () => {
     },
   });
   assert.deepEqual(ranked, [visible.id]);
+});
+
+
+test("Gemini and text-only overrides are rejected before image loading or ranking", async (t) => {
+  const key = "TOILES_CURATOR_MODEL";
+  const original = process.env[key];
+  t.after(() => {
+    if (original === undefined) delete process.env[key];
+    else process.env[key] = original;
+  });
+  process.env[key] = "google/gemini-2.5-flash-lite";
+  const options = {
+    loadThumbnail: async () => { throw new Error("must not load"); },
+    rank: async () => { throw new Error("must not rank"); },
+  };
+  await assert.rejects(curate([candidate("cma-100")], 1, options), /Token Pass vision model/);
+  await assert.rejects(curate([candidate("cma-100")], 1, {
+    ...options, model: "deepseek/deepseek-v4.1-flash",
+  }), /Token Pass vision model/);
+});
+
+test("the real Gateway ranker sends only Token Pass requests with JPEGs and a JSON schema", async (t) => {
+  for (const [key, value] of Object.entries({ AI_GATEWAY_API_KEY: "local-test-unused", TOILES_CURATOR_MODEL: DEFAULT_CURATOR_MODEL })) {
+    const original = process.env[key];
+    t.after(() => {
+      if (original === undefined) delete process.env[key];
+      else process.env[key] = original;
+    });
+    process.env[key] = value;
+  }
+  const models: string[] = [];
+  let allowanceExhausted = false;
+  t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
+    const request = new Request(input, init);
+    assert.match(request.url, /\/language-model$/);
+    const model = request.headers.get("ai-language-model-id");
+    assert.ok(model);
+    models.push(model);
+    const body = await request.json();
+    assert.deepEqual(body.providerOptions.gateway.only, ["token-pass"]);
+    assert.equal(body.reasoning, "low");
+    assert.equal(body.maxOutputTokens, 1024);
+    assert.equal(body.responseFormat.type, "json");
+    assert.ok(body.responseFormat.schema.properties.picks);
+    const user = body.prompt.find((message: { role: string }) => message.role === "user");
+    const files = user.content.filter((part: { type: string }) => part.type === "file");
+    assert.equal(files.length, 2);
+    for (const file of files) {
+      assert.equal(file.mediaType, "image/jpeg");
+      assert.equal(file.data.type, "data");
+      assert.equal(file.data.data, "/9j/2Q==");
+    }
+    if (allowanceExhausted) return Response.json({ error: { message: "Token Pass allowance exhausted" } }, { status: 403 });
+    return Response.json({
+      content: [{ type: "text", text: JSON.stringify({ picks: ["cma-100"] }) }],
+      finishReason: { unified: "stop", raw: "stop" },
+      usage: { inputTokens: { total: 42, noCache: 42 }, outputTokens: { total: 8, text: 8 } },
+      warnings: [],
+    });
+  });
+  const candidates = [candidate("cma-100"), candidate("cma-101")];
+  const result = await curate(candidates, 1, { loadThumbnail: loader() });
+  assert.deepEqual(result.selected.map(({ id }) => id), ["cma-100"]);
+  await compareCurators(candidates, 1, { loadThumbnail: loader() });
+  assert.deepEqual(models, [DEFAULT_CURATOR_MODEL, DEFAULT_CURATOR_MODEL, ALTERNATE_CURATOR_MODEL]);
+  allowanceExhausted = true;
+  await assert.rejects(curate(candidates, 1, { loadThumbnail: loader() }));
+  assert.deepEqual(models, [DEFAULT_CURATOR_MODEL, DEFAULT_CURATOR_MODEL, ALTERNATE_CURATOR_MODEL, DEFAULT_CURATOR_MODEL]);
 });
