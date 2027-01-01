@@ -13,6 +13,8 @@ export interface Tone {
 
 export interface Thumbnail extends Tone {
   blurHash: string;
+  /** False for effectively grayscale scans, allowing for JPEG noise. */
+  hasColor: boolean;
   /** A bounded, low-resolution JPEG that can be sent to the curator. */
   jpeg: Uint8Array;
   width: number;
@@ -44,6 +46,19 @@ export function toneFromPixels(data: Uint8Array, width: number, height: number, 
   }
   const luminance = count ? sum / count : 0;
   return { palette: luminance >= LIGHT_THRESHOLD ? "light" : "dark", luminance };
+}
+
+// Do not equate subdued color with grayscale: even a small but meaningful
+// colored part of the image qualifies. A slight paper tint is judged by the
+// visual rubric rather than aggressively filtering muted oil paintings.
+export function hasVisibleColor(data: Uint8Array): boolean {
+  let colored = 0;
+  const pixels = Math.floor(data.length / 4);
+  for (let i = 0; i < pixels * 4; i += 4) {
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    if (Math.max(r, g, b) - Math.min(r, g, b) >= 8) colored++;
+  }
+  return pixels > 0 && colored / pixels >= 0.02;
 }
 
 interface Decoded { width: number; height: number; data: Uint8Array }
@@ -117,5 +132,5 @@ export function prepareThumbnail(bytes: Uint8Array, maxEdge = MAX_EDGE): Thumbna
   const small = downscale(source, clamp(maxEdge, 64, 1024));
   const encoded = encode({ data: Buffer.from(small.data), width: small.width, height: small.height }, JPEG_QUALITY);
   const tone = toneFromPixels(source.data, source.width, source.height);
-  return { ...tone, blurHash: hashPixels(source), jpeg: new Uint8Array(encoded.data), width: source.width, height: source.height };
+  return { ...tone, hasColor: hasVisibleColor(small.data), blurHash: hashPixels(source), jpeg: new Uint8Array(encoded.data), width: source.width, height: source.height };
 }

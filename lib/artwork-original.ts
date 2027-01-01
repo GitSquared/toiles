@@ -23,7 +23,7 @@ export async function inspectArtwork(bytes: Uint8Array) {
   return {
     width: image.width, height: image.height, imageBytes: bytes.length,
     imageRevision: createHash("sha256").update(bytes).digest("hex"),
-    palette: thumbnail.palette, blurHash: thumbnail.blurHash,
+    palette: thumbnail.palette, blurHash: thumbnail.blurHash, hasColor: thumbnail.hasColor,
   };
 }
 
@@ -69,7 +69,7 @@ export function hasWallpaperResolution(info: { width: number; height: number }) 
 /** Inspect the actual final JPEG, not dimensions supplied by the adapter. */
 export async function inspectWallpaper(bytes: Uint8Array) {
   const info = await inspectArtwork(bytes);
-  return hasWallpaperResolution(info) ? info : null;
+  return hasWallpaperResolution(info) && info.hasColor ? info : null;
 }
 
 /** Review previews may be small provided the original is a real upgrade of
@@ -77,5 +77,5 @@ export async function inspectWallpaper(bytes: Uint8Array) {
 export async function qualifyingOriginal(preview: Uint8Array, input: Uint8Array) {
   const original = await makeStorableOriginal(input);
   const review = await inspectArtwork(preview);
-  return hasWallpaperResolution(original.info) && superiorScan(review, original.info) ? original : null;
+  return hasWallpaperResolution(original.info) && original.info.hasColor && superiorScan(review, original.info) ? original : null;
 }

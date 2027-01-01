@@ -59,6 +59,7 @@ async function checkOriginal(id: string, apply: boolean, byteBudget: number) {
     to: { width: next.width, height: next.height, bytes: next.imageBytes },
   };
   if (!hasWallpaperResolution(next)) return { id, outcome: "below-wallpaper-resolution", ...metrics };
+  if (!next.hasColor) return { id, outcome: "monochrome-scan", ...metrics };
   if (!superiorScan(current, next)) return { id, outcome: "not-a-like-for-like-upgrade", ...metrics };
   if (!apply) return { id, outcome: "would-upgrade", ...metrics };
 

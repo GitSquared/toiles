@@ -8,6 +8,7 @@ const excludedIds = new Set([
   "met-36090", // Text dominates the composition
   "smk-398", // Frame and calibration target visible
   "smk-3672", // Blurry monochrome reproduction, not suitable as a wallpaper
+  "wellcome-vdqakhyc", // December 31 daily pick: monochrome landscape by Matsuzaki
   "cma-136296", // Extreme scroll aspect ratio
   // December 29, 2026: decoded stored scans below the 2560×1440 wallpaper floor.
   // Reconsider these IDs only if a better original becomes available.
