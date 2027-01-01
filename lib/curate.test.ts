@@ -39,6 +39,7 @@ function loader(
       blurHash: "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
       palette: palettes[item.id] ?? "light",
       luminance: palettes[item.id] === "dark" ? 0.2 : 0.8,
+      hasColor: true,
       width,
       height,
     };
@@ -320,4 +321,17 @@ test("the real Gateway ranker sends only Token Pass requests with JPEGs and a JS
   allowanceExhausted = true;
   await assert.rejects(curate(candidates, 1, { loadThumbnail: loader() }));
   assert.deepEqual(models, [DEFAULT_CURATOR_MODEL, DEFAULT_CURATOR_MODEL, ALTERNATE_CURATOR_MODEL, DEFAULT_CURATOR_MODEL]);
+});
+
+
+test("monochrome thumbnails cannot be ranked, even with an enthusiastic model", async () => {
+  const gray = candidate("cma-900"), color = candidate("cma-901");
+  const loadThumbnail: ThumbnailLoader = async (item) => ({
+    ...(await loader()(item))!, hasColor: item.id !== gray.id,
+  });
+  const result = await curate([gray, color], 2, { loadThumbnail, rank: visualRank });
+  assert.deepEqual(result.selected.map(({ id }) => id), [color.id]);
+  assert.deepEqual((await curate([gray], 1, { loadThumbnail, rank: async () => {
+    throw new Error("must not spend model calls on monochrome scans");
+  }})).selected, []);
 });

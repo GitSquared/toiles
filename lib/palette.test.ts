@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decode, encode } from "jpeg-js";
-import { prepareThumbnail, toneFromJpeg, toneFromPixels } from "./palette";
+import { hasVisibleColor, prepareThumbnail, toneFromJpeg, toneFromPixels } from "./palette";
 
 function jpegBytes(r: number, g: number, b: number, width = 8, height = 8): Uint8Array {
   const data = Buffer.alloc(width * height * 4);
@@ -44,4 +44,16 @@ test("the curator thumbnail is bounded and keeps the source tone", () => {
   const decoded = decode(thumbnail.jpeg, { useTArray: true, formatAsRGBA: true });
   assert.equal(Math.max(decoded.width, decoded.height), 512);
   assert.ok(thumbnail.jpeg.length < source.length);
+});
+
+
+test("monochrome rejection tolerates minor channel noise without excluding subdued color", () => {
+  assert.equal(prepareThumbnail(jpegBytes(150, 150, 150))?.hasColor, false);
+  assert.equal(prepareThumbnail(jpegBytes(155, 151, 152))?.hasColor, false);
+  assert.equal(prepareThumbnail(jpegBytes(164, 170, 179))?.hasColor, true);
+  const pixels = new Uint8Array(100 * 4).fill(127);
+  pixels.set([200, 80, 65, 255], 0);
+  assert.equal(hasVisibleColor(pixels), false); // one stray colored pixel
+  pixels.set([100, 120, 160, 255], 4);
+  assert.equal(hasVisibleColor(pixels), true);
 });

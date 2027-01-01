@@ -117,7 +117,7 @@ async function prepareShortlist(candidates: Candidate[], load: ThumbnailLoader) 
   const shortlist = await Promise.all(modelCandidates(candidates).map(async (candidate) => {
     try {
       const thumbnail = await load(candidate);
-      if (!thumbnail || !hasLandscapeShape(thumbnail)) return candidate;
+      if (!thumbnail || !thumbnail.hasColor || !hasLandscapeShape(thumbnail)) return candidate;
       thumbnails.set(candidate.id, thumbnail.jpeg);
       return {
         ...candidate,

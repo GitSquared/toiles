@@ -45,8 +45,8 @@ test("original rescan defaults to dry-run and only accepts bounded painting IDs"
   assert.deepEqual(planPaintingOperation("GET", day), {task: "weekly", day});
 });
 
-async function scan(width: number, height: number) {
-  return sharp({ create: { width, height, channels: 3, background: "#777" } }).jpeg().toBuffer();
+async function scan(width: number, height: number, background = "#678") {
+  return sharp({ create: { width, height, channels: 3, background } }).jpeg().toBuffer();
 }
 
 test("actual decoded wallpaper bytes must meet both dimensions, including legacy reuse", async () => {
@@ -76,4 +76,14 @@ test("re-encoding to meet delivery constraints never enlarges a tiny TIFF", asyn
   const original = await makeStorableOriginal(low);
   assert.deepEqual([original.info.width, original.info.height], [1200, 800]);
   assert.equal(hasWallpaperResolution(original.info), false);
+});
+
+
+test("wallpaper storage and original upgrade reject full-size grayscale images", async () => {
+  const gray = await scan(3200, 2166, "#777");
+  const colorPreview = await scan(1600, 1083);
+  assert.equal((await inspectArtwork(gray)).hasColor, false);
+  assert.equal(await inspectWallpaper(gray), null);
+  assert.equal(await qualifyingOriginal(colorPreview, gray), null);
+  assert.ok(await inspectWallpaper(await scan(2560, 1440, "#a4a8ae")));
 });

@@ -18,7 +18,7 @@ test("without Blob credentials the gallery serves the open sample catalog", asyn
     assert.ok(paintings.length > 0);
     assert.deepEqual(paintings, fixturePaintings);
     const preview = await readCatalog("preview");
-    assert.equal(preview.length, 91); // Excludes 34 measured low-resolution scans in the dated preview snapshot.
+    assert.equal(preview.length, 90); // Excludes 34 low-resolution scans and the declined monochrome work.
     assert.ok(preview.every(({ imageUrl }) => imageUrl.startsWith("https://toiles.gaby.dev/api/art/")));
   } finally {
     if (previous !== undefined) process.env.BLOB_READ_WRITE_TOKEN = previous;
